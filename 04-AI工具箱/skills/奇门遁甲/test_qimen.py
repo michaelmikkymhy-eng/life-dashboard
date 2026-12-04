@@ -124,6 +124,33 @@ check("D6 丁临开门", idx[g_ding]['door'], '开')
 g_sheng = next(g for g, p in idx.items() if p['door'] == '生')
 check("D7 生门落1宫", g_sheng, 1)
 
+# ---------- E. 断卦层：用神匹配 + duangua ----------
+print("E. 断卦层")
+check("E1 求财用神", qp.match_yongshen('求财')[0], '求财')
+check("E2 婚姻用神", qp.match_yongshen('婚姻')[0], '婚姻')
+check("E3 默认用神", qp.match_yongshen('随便问一下')[0], '综合')
+
+d = qp.duangua(2001, 9, 1, 18, '投资买地', method='zhirun')
+zs = {s['yongshen']: s['gong'] for s in d['zhu_states']}
+check("E4 生门落1宫", zs.get('生门'), 1)
+check("E5 戊落1宫", zs.get('戊'), 1)
+ding_tian = next(s['gong'] for s in d['fu_states'] if s['desc'].startswith('日干丁（天盘'))
+check("E6 日干丁(天盘)落7宫", ding_tian, 7)
+check("E7 judge结构", 'overall' in d['judge'] and 'score' in d['judge'], True)
+check("E8 yingqi结构", isinstance(d['yingqi'], list), True)
+
+# ---------- F. 特殊格局 ----------
+print("F. 特殊格局")
+# 1996-11-04 08:00 阴遁2局：时柱庚辰，庚金克日干乙木（阳克阴不成立），不应有五不遇时
+a = qp.analyze(qp.paipan(1996, 11, 4, 8))
+sp_names = [pt['name'] for pt in a['special']]
+check("F1 无五不遇时(阴阳异)", '五不遇时' in sp_names, False)
+
+# 三奇升殿：丁到7宫（案例B置闰盘丁落7宫）
+a2 = qp.analyze(qp.paipan(2001, 9, 1, 18, method='zhirun'))
+sp2 = {pt['name']: pt['gong'] for pt in a2['special']}
+check("F2 丁奇升殿在7宫", sp2.get('三奇升殿'), 7)
+
 # ---------- 汇总 ----------
 print()
 print(f"通过 {PASS}，失败 {FAIL}")

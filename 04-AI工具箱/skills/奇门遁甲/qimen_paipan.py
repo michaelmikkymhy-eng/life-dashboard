@@ -477,6 +477,73 @@ PATTERNS = {
     '癸癸': ('天网四张', '凶', '行人失伴，病讼皆伤，动止乖张'),
 }
 
+# 八卦万物类象（张志春《神奇之门》体系，供取象断事）
+GUA_XIANG = {
+    1: {'gua': '坎', 'wx': '水', 'direction': '北', 'person': '中男、盗贼、酒色之徒',
+        'body': '耳、肾、膀胱、血', 'matter': '水、险陷、盗、酒、鱼、流动、暗昧、江湖',
+        'place': '江河湖海、井、浴室、酒店、地下室'},
+    2: {'gua': '坤', 'wx': '土', 'direction': '西南', 'person': '母、老妇、农夫、众人',
+        'body': '腹、脾、胃、肉', 'matter': '地、田、土、柔顺、安静、生育、房产、大众',
+        'place': '田野、平地、乡村、仓库、农舍'},
+    3: {'gua': '震', 'wx': '木', 'direction': '东', 'person': '长男、军人、警察、武人',
+        'body': '足、肝、胆、发', 'matter': '雷、动、震、惊、车、怒、武勇、竞争、树木',
+        'place': '山林、闹市、大路、工厂、震响之地'},
+    4: {'gua': '巽', 'wx': '木', 'direction': '东南', 'person': '长女、僧道、商人',
+        'body': '股、胆、气、风疾', 'matter': '风、入、进退、绳直、长、高、利市三倍、香、草木',
+        'place': '草木茂盛处、花园、寺庙、交易市场'},
+    5: {'gua': '中', 'wx': '土', 'direction': '中央', 'person': '中枢、统领之人',
+        'body': '脾胃', 'matter': '中央、中和、统摄、枢纽', 'place': '中央之地、枢纽'},
+    6: {'gua': '乾', 'wx': '金', 'direction': '西北', 'person': '父、君、官、领导、长者、贵人',
+        'body': '首、骨、肺、大肠', 'matter': '天、金玉、权威、刚健、马、圆、权利、金钱、君',
+        'place': '政府机关、首都、高处、金属建筑、繁华都市'},
+    7: {'gua': '兑', 'wx': '金', 'direction': '西', 'person': '少女、妾、娼、口舌之人、歌妓',
+        'body': '口、肺、齿、舌', 'matter': '泽、悦、口舌、毁折、缺、金属、少女、歌唱',
+        'place': '沼泽、水边、缺池、废井、酒店、歌厅'},
+    8: {'gua': '艮', 'wx': '土', 'direction': '东北', 'person': '少男、山中人、隐士',
+        'body': '手、指、脾、胃、背、鼻', 'matter': '山、止、阻隔、门、径、石、寺观、狗、守、房产',
+        'place': '山、丘陵、坟地、高台、门阙、寺观'},
+    9: {'gua': '离', 'wx': '火', 'direction': '南', 'person': '中女、文人、眼目之人、漂亮之人',
+        'body': '目、心、血、上焦', 'matter': '火、丽、明、文书、电、日、甲胄、美丽、血光',
+        'place': '干燥之地、炉灶、书房、阳台、电厂'},
+}
+
+# 用神匹配表：关键词 -> (类别名, 主用神列表, 辅用神列表)
+# 用神取值：日干/时干/值符/值使/八门名/九星名/八神名/单个天干（天盘干）/"坤宫"等
+YONGSHEN = [
+    (('求财', '财运', '赚钱', '生意', '投资', '买卖', '利润', '进财', '收款', '买', '购'),
+     '求财', ('生门', '戊'), ('日干', '时干', '值符')),
+    (('事业', '工作', '求职', '升职', '调动', '官运', '仕途', '就业', '跳槽'),
+     '事业', ('开门',), ('值符', '日干')),
+    (('婚姻', '结婚', '感情', '恋爱', '婚', '相亲', '复合'),
+     '婚姻', ('乙', '庚'), ('六合', '日干', '时干')),
+    (('考试', '学业', '考学', '升学', '面试', '职称', '成绩', '录取'),
+     '考试', ('天辅',), ('值符', '景门', '丁')),
+    (('疾病', '健康', '病', '身体', '病情', '看病'),
+     '疾病', ('天芮',), ('日干', '天心', '乙')),
+    (('诉讼', '官司', '法律', '仲裁', '起诉', '打官司'),
+     '诉讼', ('值符',), ('庚', '开门', '惊门')),
+    (('出行', '旅游', '出差', '迁移', '搬家', '远行'),
+     '出行', ('日干',), ('时干', '生门')),
+    (('失物', '寻物', '丢失', '不见了', '找回'),
+     '失物', ('时干',), ('日干', '玄武', '戊')),
+    (('胎产', '怀孕', '生育', '生子', '生产'),
+     '胎产', ('天芮',), ('日干', '坤宫')),
+    (('阳宅', '房子', '住宅', '买房', '租房', '宅'),
+     '阳宅', ('生门',), ('值符', '日干')),
+    (('阴宅', '坟', '墓地', '祖坟', '下葬'),
+     '阴宅', ('死门',), ('值符', '日干')),
+    (('天气', '下雨', '晴', '天气', '预报'),
+     '天气', ('天英',), ('天蓬', '天柱')),
+    (('合作', '合伙', '签约', '谈判', '交易', '合同'),
+     '合作', ('六合',), ('日干', '时干', '生门')),
+    (('官非', '是非', '口舌', '纠纷', '争议'),
+     '官非', ('惊门',), ('值符', '庚')),
+    (('寻人', '找人', '行人', '走失', '失踪'),
+     '寻人', ('时干',), ('日干', '值使')),
+    (('综合', '运势', '吉凶', '运气', '整体'),
+     '综合', ('日干',), ('值符',)),
+]
+
 
 def _xun_kong_gong(tg, tz):
     """某柱（干支索引）的旬空宫集合"""
@@ -530,8 +597,8 @@ def analyze(r):
             tag['kong_wang'] = '日干空亡'
         if h in ('乙', '丙', '丁') and door == fu_door:
             tag['de_shi'] = f'{h}奇临值使门，三奇得使'
-            if h == '丁':
-                tag['yu_nv'] = '玉女守门'
+        if e == '丁' and door == fu_door:
+            tag['yu_nv'] = '玉女守门'
         palaces.append({'number': n, 'tags': tag})
 
     zhen = []
@@ -566,8 +633,130 @@ def analyze(r):
         'fu_relation': fu_rel,
         'zhen': zhen,
         'patterns': patterns,
+        'special': _special_patterns(r),
         'palaces': palaces,
     }
+
+
+GAN_WX_MAP = {'甲': '木', '乙': '木', '丙': '火', '丁': '火', '戊': '土',
+              '己': '土', '庚': '金', '辛': '金', '壬': '水', '癸': '水'}
+GAN_YANG = set('甲丙戊庚壬')   # 阳干
+SAN_JI_MEN = ('开', '休', '生')
+
+
+def _special_patterns(r):
+    """特殊吉凶格局（九遁/三诈五假/升殿禄位/天显时/五不遇时/悖格/奇格/三奇受制/时干入墓/年月日时格）"""
+    fp = r['four_pillars']
+    day_g, hour_g = fp['day'][0], fp['hour'][0]
+    fu_door = r['fu_door']
+    xun_dun = r['xun_dun']          # 旬首遁干（值符对应六甲）
+    sp = []
+
+    def add(name, jx, gong, text):
+        sp.append({'name': name, 'ji_xiong': jx, 'gong': gong, 'text': text})
+
+    # 逐宫判定复合格局
+    for p in r['palaces']:
+        n = p['number']
+        e = p['earth_stem']
+        h = (p['heaven_stem'] or '')[0] if p['heaven_stem'] else None
+        door, star, deity = p['door'], p['star'], p['deity']
+        if not h:
+            continue
+        san_ji = h in ('乙', '丙', '丁')
+        # 九遁
+        if h == '丙' and e == '丁' and door == '生':
+            add('天遁', '吉', n, '丙+丁临生门，百事生旺，谋为吉利')
+        if h == '乙' and e == '己' and door == '开':
+            add('地遁', '吉', n, '乙+己临开门，安营扎寨、修造谋事，吉')
+        if h == '丁' and e == '乙' and door == '休' and deity == '太阴':
+            add('人遁', '吉', n, '丁+乙临休门乘太阴，百事谋为大吉')
+        if h == '乙' and n == 4 and door in SAN_JI_MEN:
+            add('风遁', '吉', n, '乙奇落巽得三吉门，宜行垒、火攻')
+        if h == '乙' and e == '辛' and door in SAN_JI_MEN:
+            add('云遁', '吉', n, '乙+辛得三吉门，宜求雨、云游、掩袭')
+        if (h == '乙' and n == 1 or h == '乙' and e == '癸') and door in SAN_JI_MEN:
+            add('龙遁', '吉', n, '乙奇临水得三吉门，宜水战、修桥穿井')
+        if (h == '乙' and e == '辛' and n == 8 and door in ('休', '生')) or (h == '庚' and n == 7 and door == '开'):
+            add('虎遁', '吉', n, '乙辛入艮或庚入兑逢开，宜设伏、射猎')
+        if h == '丙' and door == '生' and deity == '九天':
+            add('神遁', '吉', n, '丙+生门乘九天，宜祭祀、点将、远征')
+        if h == '丁' and door in ('杜', '开') and deity == '九地':
+            add('鬼遁', '吉', n, '丁奇临杜/开门乘九地，宜设伏、禳灾')
+        # 三奇贵人升殿 / 奇游禄位
+        if h == '乙' and n == 3:
+            add('三奇升殿', '吉', n, '乙奇到震3宫，日出扶桑，贵人升殿')
+        if h == '丙' and n == 9:
+            add('三奇升殿', '吉', n, '丙奇到离9宫，月照端门，贵人升殿')
+        if h == '丁' and n == 7:
+            add('三奇升殿', '吉', n, '丁奇到兑7宫，星见西方，贵人升殿')
+        if h == '丙' and n == 4:
+            add('奇游禄位', '吉', n, '丙奇到巽4宫临禄地')
+        if h == '丁' and n == 9:
+            add('奇游禄位', '吉', n, '丁奇到离9宫临禄地')
+        # 三诈五假
+        if door in SAN_JI_MEN and san_ji:
+            if deity == '太阴':
+                add('真诈', '吉', n, '三吉门合三奇乘太阴，嫁娶远行求财百事吉')
+            elif deity == '六合':
+                add('休诈', '吉', n, '三吉门合三奇乘六合，谋事得助')
+            elif deity == '九地':
+                add('重诈', '吉', n, '三吉门合三奇乘九地，宜深藏固守')
+        if door == '景' and san_ji and deity == '九天':
+            add('天假', '吉', n, '景门合三奇乘九天，宜争讼、见贵、上书')
+        if door == '杜' and h in ('丁', '己', '癸') and deity == '九地':
+            add('地假', '吉', n, '杜门合丁己癸乘九地，宜潜藏、躲灾')
+        if door == '惊' and h == '壬' and deity == '九天':
+            add('人假', '吉', n, '惊门合壬乘九天，宜捕逃')
+        if door == '伤' and h in ('丁', '己', '癸') and deity == '九地':
+            add('神假', '吉', n, '伤门合丁己癸乘九地，宜索债、交易')
+        if door == '死' and h in ('丁', '己', '癸') and deity == '九地':
+            add('鬼假', '吉', n, '死门合丁己癸乘九地，宜超度、破土')
+        # 欢怡：三奇临六甲值符之宫
+        if san_ji and n == r['fu_gong']:
+            add('欢怡', '吉', n, '三奇临值符宫，谋为有利')
+        # 奇仪相合
+        he = {'乙': '庚', '庚': '乙', '丙': '辛', '辛': '丙', '丁': '壬', '壬': '丁',
+              '戊': '癸', '癸': '戊'}
+        if e and he.get(h) == e:
+            add('奇仪相合', '吉', n, f'{h}+{e}相合，主和解、了结、平局')
+        # 门宫和义
+        if door and GONG_WX.get(n) and DOOR_WX.get(door):
+            if _WX_SHENG[GONG_WX[n]] == DOOR_WX[door]:
+                add('门宫和', '吉', n, f'{door}门，宫生门为和')
+            elif _WX_SHENG[DOOR_WX[door]] == GONG_WX[n]:
+                add('门宫义', '吉', n, f'{door}门，门生宫为义')
+        # 悖格：丙加值符 / 值符加丙
+        if (h == '丙' and e == xun_dun) or (h == xun_dun and e == '丙'):
+            add('悖格', '凶', n, '丙与值符相犯，防过激生乱，得三吉门可解')
+        # 奇格：庚加三奇
+        if h == '庚' and e in ('乙', '丙', '丁'):
+            nm = {'乙': '合格', '丙': '贼格', '丁': '破格'}[e]
+            add('奇格', '凶', n, f'庚+{e}为{nm}，用神受阻')
+        # 三奇受制
+        if h in ('丙', '丁') and n == 1:
+            add('三奇受制', '凶', n, f'{h}奇落坎1宫，火受水制，吉减')
+        if h == '乙' and n in (6, 7):
+            add('三奇受制', '凶', n, '乙奇落乾兑，木受金制，吉减')
+        # 时干入墓
+        if h == hour_g and n == GAN_MU.get(hour_g):
+            add('时干入墓', '凶', n, f'时干{hour_g}入墓于{n}宫，事情难成')
+        # 年月日时格：庚加各干
+        for gname, g in (('年', fp['year'][0]), ('月', fp['month'][0]), ('日', day_g), ('时', hour_g)):
+            if h == '庚' and e == g:
+                add(f'{gname}格', '凶', n, f'庚加{gname}干，用神受阻')
+
+    # 天显时格（六甲之时）
+    if hour_g == '甲':
+        add('天显时格', '吉', r['fu_gong'], '六甲之时，虽伏吟尚可行动，谋事可成')
+
+    # 五不遇时（时干克日干，同阴阳）
+    if GAN_WX_MAP[hour_g] and GAN_WX_MAP[day_g]:
+        hw, dw = GAN_WX_MAP[hour_g], GAN_WX_MAP[day_g]
+        if _WX_KE[hw] == dw and (hour_g in GAN_YANG) == (day_g in GAN_YANG):
+            add('五不遇时', '凶', 0, f'时干{hour_g}克日干{day_g}，用时大凶，避开为妙')
+
+    return sp
 
 
 def _render_analysis(r, a):
@@ -582,10 +771,338 @@ def _render_analysis(r, a):
         lines.append('格局：')
         for pt in a['patterns']:
             lines.append(f"  [{pt['ji_xiong']}] {pt['name']}（{pt['gong']}宫）：{pt['text']}")
+    if a.get('special'):
+        lines.append('特殊格局：')
+        for pt in a['special']:
+            lines.append(f"  [{pt['ji_xiong']}] {pt['name']}（{pt['gong']}宫）：{pt['text']}")
     lines.append('逐宫标签：')
     for p in a['palaces']:
         if p['tags']:
             lines.append(f"  宫{p['number']}：" + '；'.join(p['tags'].values()))
+    return '\n'.join(lines)
+
+
+# ---------- 断卦层：用神匹配 + 综合断卦 ----------
+DOORS = ('休', '生', '伤', '杜', '景', '死', '惊', '开')
+STARS = ('天蓬', '天芮', '天冲', '天辅', '天禽', '天心', '天柱', '天任', '天英')
+SHENS = ('值符', '腾蛇', '太阴', '六合', '白虎', '玄武', '九地', '九天')
+
+
+def match_yongshen(question):
+    """按问题关键词匹配用神，返回 (类别名, 主用神列表, 辅用神列表)"""
+    for kws, cat, zhu, fu in YONGSHEN:
+        if any(k in question for k in kws):
+            return cat, list(zhu), list(fu)
+    # 默认：综合运势（日干+值符）
+    return '综合', ['日干'], ['值符']
+
+
+def _find_gong(r, ys):
+    """查找用神 ys 的落宫。返回 [(宫号, 说明), ...]"""
+    out = []
+    fp = r['four_pillars']
+    if ys == '日干':
+        dg = fp['day'][0]
+        for p in r['palaces']:
+            h = (p['heaven_stem'] or '')[0] if p['heaven_stem'] else None
+            if h == dg:
+                out.append((p['number'], f'日干{dg}（天盘，现状）'))
+        for p in r['palaces']:
+            if p['earth_stem'] == dg:
+                out.append((p['number'], f'日干{dg}（地盘，根基）'))
+    elif ys == '时干':
+        sg = fp['hour'][0]
+        for p in r['palaces']:
+            h = (p['heaven_stem'] or '')[0] if p['heaven_stem'] else None
+            if h == sg:
+                out.append((p['number'], f'时干{sg}（所问之事）'))
+    elif ys == '值使':
+        for p in r['palaces']:
+            if p['door'] == r['fu_door']:
+                out.append((p['number'], f'值使{r["fu_door"]}门'))
+    elif ys == '值符':
+        for p in r['palaces']:
+            if p['deity'] == '值符':
+                out.append((p['number'], '值符（最高主宰）'))
+    elif ys in DOORS or (ys.endswith('门') and ys[:-1] in DOORS):
+        door = ys if ys in DOORS else ys[:-1]
+        for p in r['palaces']:
+            if p['door'] == door:
+                out.append((p['number'], f'{door}门'))
+    elif ys in STARS:
+        for p in r['palaces']:
+            if p['star'] == ys:
+                out.append((p['number'], ys))
+    elif ys in SHENS:
+        for p in r['palaces']:
+            if p['deity'] == ys:
+                out.append((p['number'], ys))
+    elif ys in '甲乙丙丁戊己庚辛壬癸':
+        for p in r['palaces']:
+            h = (p['heaven_stem'] or '')[0] if p['heaven_stem'] else None
+            if h == ys:
+                out.append((p['number'], f'天盘{ys}'))
+    elif ys == '坤宫':
+        out.append((2, '坤宫'))
+    elif ys.endswith('宫') and ys[:-1].isdigit():
+        out.append((int(ys[:-1]), ys))
+    return out
+
+
+def duangua(year, month, day, hour, question, minute=0, second=0,
+            day_boundary='zi_start', method='chaibu'):
+    """时间 + 问题 → 结构化断卦事实包（盘面+定式+用神落宫+应期提示）"""
+    r = paipan(year, month, day, hour, minute, second, day_boundary, method)
+    a = analyze(r)
+    category, zhu, fu = match_yongshen(question)
+
+    idx = {p['number']: p for p in r['palaces']}
+
+    def ys_state(ys):
+        """用神落宫及其状态摘要"""
+        res = []
+        for gong, desc in _find_gong(r, ys):
+            p = idx[gong]
+            h = (p['heaven_stem'] or '')[0] if p['heaven_stem'] else None
+            tags = a['palaces'][gong - 1]['tags'] if gong != 5 else {}
+            gua = GUA_XIANG[gong]
+            ke_ying = ''
+            if h and p['earth_stem'] and (h + p['earth_stem']) in GAN_KE_YING:
+                ke_ying = GAN_KE_YING[h + p['earth_stem']]
+            res.append({
+                'yongshen': ys, 'desc': desc, 'gong': gong,
+                'gua': gua['gua'], 'wx': gua['wx'], 'direction': gua['direction'],
+                'star': p['star'], 'door': p['door'], 'deity': p['deity'],
+                'earth_stem': p['earth_stem'], 'heaven_stem': h,
+                'ke_ying': ke_ying, 'tags': tags,
+            })
+        return res
+
+    zhu_states = [s for ys in zhu for s in ys_state(ys)]
+    fu_states = [s for ys in fu for s in ys_state(ys)]
+
+    # 应期提示
+    yingqi = _yingqi_hints(r, a, zhu_states)
+
+    result = {
+        'question': question, 'category': category,
+        'time': f"{year}年{month}月{day}日{hour}时{minute}分{second}秒",
+        'zhu_yongshen': zhu, 'fu_yongshen': fu,
+        'zhu_states': zhu_states, 'fu_states': fu_states,
+        'yingqi': yingqi,
+        'r': r, 'a': a,
+    }
+    result['judge'] = _auto_judge(result)
+    return result
+
+
+def _yingqi_hints(r, a, zhu_states):
+    """应期提示（空亡出冲、入墓冲墓、门迫制解、伏吟冲/反吟合、内盘外盘远近）"""
+    hints = []
+    day_kong = set(a['day_kong_gong'])
+    hour_kong = set(a['hour_kong_gong'])
+    for s in zhu_states:
+        g = s['gong']
+        if g in hour_kong or g in day_kong:
+            hints.append(f'用神{s["yongshen"]}落{g}宫逢空亡，以出空（空亡地支到日/月）或冲空为应期')
+        if s['heaven_stem'] and GAN_MU.get(s['heaven_stem']) == g:
+            hints.append(f'用神{s["yongshen"]}天盘干{s["heaven_stem"]}入墓于{g}宫，以冲墓之日为应期')
+        if s['tags'].get('men_po'):
+            hints.append(f'用神{s["yongshen"]}落{g}宫门迫，以制解、得生扶之时为应期')
+        if g in (1, 2, 3, 4):
+            hints.append(f'用神{s["yongshen"]}落内盘{g}宫，主近、主速（日时应期）')
+        elif g in (6, 7, 8, 9):
+            hints.append(f'用神{s["yongshen"]}落外盘{g}宫，主远、主迟（月年应期）')
+    if a['zhen']:
+        for z in a['zhen']:
+            if '伏吟' in z:
+                hints.append(f'{z}：静极而动，以冲为应期')
+            elif '反吟' in z:
+                hints.append(f'{z}：动极而止，以合为应期')
+    return hints
+
+
+def _auto_judge(d):
+    """基于用神落宫状态自动综合吉凶（规则化打分，供 AI 细化）"""
+    r, a = d['r'], d['a']
+    month_wx = a['month_wx']
+    JI_MEN = ('开', '休', '生')
+    XIONG_MEN = ('死', '惊', '伤')
+    JI_STAR = ('天辅', '天禽', '天心', '天任')
+    XIONG_STAR = ('天蓬', '天芮', '天柱', '天英')
+    JI_SHEN = ('值符', '太阴', '六合')
+    XIONG_SHEN = ('腾蛇', '白虎', '玄武')
+
+    def wang_shuai(gua_wx):
+        """宫五行相对月令的旺相休囚死"""
+        if gua_wx == month_wx:
+            return '旺', 2
+        if _WX_SHENG[month_wx] == gua_wx:
+            return '相', 1
+        if _WX_SHENG[gua_wx] == month_wx:
+            return '休', 0
+        if _WX_KE[gua_wx] == month_wx:
+            return '囚', -1
+        if _WX_KE[month_wx] == gua_wx:
+            return '死', -2
+        return '平', 0
+
+    total = 0
+    favorable, unfavorable = [], []
+    seen = set()
+
+    for s in d['zhu_states']:
+        key = (s['yongshen'], s['gong'])
+        if key in seen:
+            continue
+        seen.add(key)
+        g = s['gong']
+        gua_wx = s['wx']
+        ws, wscore = wang_shuai(gua_wx)
+        total += wscore
+        favorable.append(f'用神{s["yongshen"]}落{g}宫（{s["gua"]}/{gua_wx}），月令{month_wx}下为「{ws}」')
+
+        if s['door'] in JI_MEN:
+            total += 2
+            favorable.append(f'{s["door"]}门为吉门，主通达/生机/和顺')
+        elif s['door'] in XIONG_MEN:
+            total -= 2
+            unfavorable.append(f'{s["door"]}门为凶门，主阻滞/伤灾/惊恐')
+
+        if s['star'] in JI_STAR:
+            total += 1
+        elif s['star'] in XIONG_STAR:
+            total -= 1
+            unfavorable.append(f'{s["star"]}星为凶星')
+
+        if s['deity'] in JI_SHEN:
+            total += 1
+        elif s['deity'] in XIONG_SHEN:
+            total -= 1
+            unfavorable.append(f'{s["deity"]}神为凶神')
+
+        if s['tags'].get('kong_wang'):
+            total -= 2
+            unfavorable.append(f'{s["yongshen"]}宫空亡，所测之事虚而不实、难成或落空')
+        if s['tags'].get('ru_mu'):
+            total -= 1
+            unfavorable.append(f'{s["yongshen"]}入墓，力量受收藏，事多阻滞')
+        if s['tags'].get('men_po'):
+            total -= 1
+            unfavorable.append(f'{s["yongshen"]}宫门迫，受制难成')
+        if s['tags'].get('ji_xing'):
+            total -= 1
+            unfavorable.append(f'{s["yongshen"]}宫击刑，主刑伤反复')
+        if s['tags'].get('de_shi'):
+            total += 1
+            favorable.append(f'{s["yongshen"]}三奇得使，谋事得助')
+        if s['tags'].get('yu_nv'):
+            total += 1
+            favorable.append('玉女守门，婚喜文书吉')
+
+    # 格局：主用神宫对应的吉凶格
+    for pt in a['patterns']:
+        if any(s['gong'] == pt['gong'] for s in d['zhu_states']):
+            if pt['ji_xiong'] == '吉':
+                total += 2
+                favorable.append(f'{pt["name"]}（{pt["gong"]}宫）：{pt["text"]}')
+            else:
+                total -= 2
+                unfavorable.append(f'{pt["name"]}（{pt["gong"]}宫）：{pt["text"]}')
+
+    # 值符值使
+    if '凶' in a['fu_relation']:
+        total -= 1
+        unfavorable.append(a['fu_relation'])
+
+    # 伏吟反吟
+    for z in a['zhen']:
+        total -= 1
+        unfavorable.append(z + '，主迟滞/反复')
+
+    if total > 2:
+        overall = '偏吉'
+    elif total < -2:
+        overall = '偏凶'
+    else:
+        overall = '平（吉凶参半，成败看用神细节）'
+
+    return {'score': total, 'overall': overall,
+            'favorable': favorable, 'unfavorable': unfavorable}
+
+
+def _render_duangua(d):
+    """渲染完整断卦报告文本"""
+    r, a = d['r'], d['a']
+    fp = r['four_pillars']
+    lines = []
+    lines.append('【起局信息】')
+    lines.append(f"公历：{d['time']}")
+    lines.append(f"四柱：{fp['year']}年 {fp['month']}月 {fp['day']}日 {fp['hour']}时")
+    lines.append(f"定局：{r['dun']}遁 {r['ju']}局（{r['yuan']}元，{r['jieqi']}）")
+    lines.append(f"值符 {r['fu_star']} · 值使 {r['fu_door']} · 落宫 {r['fu_gong']}")
+    lines.append('')
+    lines.append('【九宫盘】')
+    for p in r['palaces']:
+        lines.append(f"宫{p['number']} 地={p['earth_stem']} 天={p['heaven_stem']} "
+                     f"星={p['star']} 门={p['door']} 神={p['deity']}")
+    lines.append('')
+    lines.append('【断法定式】')
+    lines.append(f"月令：{a['month_zhi']}月（{a['month_wx']}）")
+    lines.append(f"旬空：日干空 {a['day_kong_gong']} 宫 · 时干空 {a['hour_kong_gong']} 宫")
+    lines.append(f"值符值使：{a['fu_relation']}")
+    if a['zhen']:
+        lines.append('盘局：' + '、'.join(a['zhen']))
+    if a['patterns']:
+        lines.append('格局：')
+        for pt in a['patterns']:
+            lines.append(f"  [{pt['ji_xiong']}] {pt['name']}（{pt['gong']}宫）：{pt['text']}")
+    if a['special']:
+        lines.append('特殊格局：')
+        for pt in a['special']:
+            lines.append(f"  [{pt['ji_xiong']}] {pt['name']}（{pt['gong']}宫）：{pt['text']}")
+    lines.append('')
+    lines.append('【用神分析】')
+    lines.append(f"所占之事：{d['question']}（类别：{d['category']}）")
+    lines.append(f"主用神：{'、'.join(d['zhu_yongshen'])}")
+    lines.append(f"辅用神：{'、'.join(d['fu_yongshen'])}")
+    for s in d['zhu_states']:
+        lines.append(f"  ▸{s['desc']} → 落{s['gong']}宫（{s['gua']}/{s['wx']}/{s['direction']}）"
+                     f" 星{s['star']} 门{s['door']} 神{s['deity']}")
+        if s['ke_ying']:
+            lines.append(f"    克应：{s['ke_ying']}")
+        other_tags = {k: v for k, v in s['tags'].items() if k != 'ke_ying'}
+        if other_tags:
+            lines.append('    标签：' + '；'.join(other_tags.values()))
+    for s in d['fu_states']:
+        lines.append(f"  ·{s['desc']} → 落{s['gong']}宫（{s['gua']}/{s['wx']}）"
+                     f" 星{s['star']} 门{s['door']} 神{s['deity']}")
+        if s['ke_ying']:
+            lines.append(f"    克应：{s['ke_ying']}")
+        other_tags = {k: v for k, v in s['tags'].items() if k != 'ke_ying'}
+        if other_tags:
+            lines.append('    标签：' + '；'.join(other_tags.values()))
+    lines.append('')
+    lines.append('【应期提示】')
+    if d['yingqi']:
+        for h in d['yingqi']:
+            lines.append(f"  · {h}")
+    else:
+        lines.append('  · 盘面无明显应期标志，以用神落宫旺衰与值符值使定远近')
+    lines.append('')
+    j = d['judge']
+    lines.append('【吉凶综合判断】')
+    lines.append(f"总体倾向：{j['overall']}（综合得分 {j['score']:+d}）")
+    if j['favorable']:
+        lines.append('有利因素：')
+        for f in j['favorable']:
+            lines.append(f"  ✓ {f}")
+    if j['unfavorable']:
+        lines.append('不利因素：')
+        for f in j['unfavorable']:
+            lines.append(f"  ✗ {f}")
+    lines.append('')
+    lines.append('注：以上为规则化初步判断，供 AI 结合 SKILL.md 断法规则细化定性与建议。')
     return '\n'.join(lines)
 
 
