@@ -1,10 +1,11 @@
 # -*- coding: utf-8 -*-
-"""奇门遁甲 转盘+拆补+时家 自研排盘引擎（历法层用 sxtwl，排盘算法纯自研）
+"""奇门遁甲 转盘+时家 自研排盘引擎（历法层用 sxtwl，排盘算法纯自研）
 
 验证基准：qimen-rs（时家拆补转盘、中五寄坤、天禽随芮）
 约定：
   - 阴阳遁：冬至起阳遁、夏至起阴遁
-  - 定局：甲己符头定上中下元 + 拆补法（节气交接时刻为界）
+  - 定局：默认拆补法（节气交接时刻为界）；method='zhirun' 用置闰法（超神接气，
+    古籍与张志春《神奇之门》早期实例口径），芒种/大雪超神>9 天置闰
   - 换日：默认 23:00 子初换日（zi_start）
   - 中五寄坤二，天禽随天芮
 """
@@ -98,13 +99,20 @@ def four_pillars(year, month, day, hour, minute=0, second=0, day_boundary='zi_st
 
 
 def _jieqi_list(year):
-    """返回 [(timestamp_tuple, jqIndex)] 排序，覆盖 year-1~year+1 三年节气"""
+    """返回 [(timestamp_tuple, jqIndex)] 排序，覆盖 year-1~year+1 三年节气。
+
+    sxtwl.getJieQiByYear 以立春为界返回（首尾各含一个立春），相邻两年有重复条目，需去重。
+    """
     lst = []
+    seen = set()
     for y in (year - 1, year, year + 1):
         for item in sxtwl.getJieQiByYear(y):
             t = sxtwl.JD2DD(item.jd)
             ts = (int(t.Y), int(t.M), int(t.D), int(t.h), int(t.m), int(t.s))
-            lst.append((ts, item.jqIndex))
+            key = (ts, item.jqIndex)
+            if key not in seen:
+                seen.add(key)
+                lst.append(key)
     lst.sort()
     return lst
 
@@ -138,6 +146,84 @@ def _yuan(dg_idx):
         return '下'
 
 
+# ---------- 置闰法（超神接气）定局 ----------
+_SHANGYUAN_FU = ('甲子', '己卯', '甲午', '己酉')  # 上元符头（子午卯酉），每 15 天一个
+
+
+def _fu_nearest(date, direction=-1):
+    """找 date 之前(direction=-1, 含当天)或之后(direction=1)最近的上元符头日"""
+    import datetime
+    for i in range(15):
+        dd = date + datetime.timedelta(days=direction * i)
+        g = sxtwl.fromSolar(dd.year, dd.month, dd.day)
+        tg, tz = _gz(g.getDayGZ())
+        if GAN[tg] + ZHI[tz] in _SHANGYUAN_FU:
+            return dd
+    raise ValueError('15 天内未找到上元符头')
+
+
+def _zhirun_fu_map(year):
+    """置闰历：从 year-1 冬至起连续为上元符头分配节气。
+
+    规则：每节气 15 天（3 个符头），连续排；芒种/大雪若超神>9 天则置闰（该节气 30 天）。
+    返回 [(jqIndex, 上元符头date, 是否置闰)]，覆盖 year-1 冬至至 year+1 冬至。
+    """
+    import datetime
+    jqs = _jieqi_list(year)
+    start = None
+    for i, (ts, idx) in enumerate(jqs):
+        if idx == 0 and ts[0] == year - 1:
+            start = i
+            break
+    if start is None:
+        raise ValueError('未找到 %d 年冬至' % (year - 1))
+    dz_ts = jqs[start][0]
+    dz_date = datetime.date(dz_ts[0], dz_ts[1], dz_ts[2])
+    # 锚定冬至上元符头：交节前最近；若超神>9（前一年大雪已置闰）则冬至接气，用交节后最近
+    fu = _fu_nearest(dz_date, -1)
+    if (dz_date - fu).days > 9:
+        fu = _fu_nearest(dz_date, 1)
+    rows = []
+    for ts, idx in jqs[start:start + 26]:
+        jq_date = datetime.date(ts[0], ts[1], ts[2])
+        chaoshen = (jq_date - fu).days
+        zhilun = (idx in (11, 23)) and chaoshen > 9  # 芒种(阳遁)/大雪(阴遁)超神>9 置闰
+        rows.append((idx, fu, zhilun))
+        fu += datetime.timedelta(days=30 if zhilun else 15)
+    return rows
+
+
+def _zhirun_dingju(dg, dz, year, month, day, hour, day_boundary='zi_start'):
+    """置闰法定局：返回 (dun, ju, yuan, jqIndex)。dg/dz 为换日后的日柱索引。"""
+    import datetime
+    use_day = datetime.date(year, month, day)
+    if day_boundary == 'zi_start' and hour >= 23:
+        use_day += datetime.timedelta(days=1)
+    # 符头日、元
+    if dg < 5:
+        head_dz = (dz - dg) % 12
+    else:
+        head_dz = (dz - (dg - 5)) % 12
+    back = (dz - head_dz) % 12
+    fu_date = use_day - datetime.timedelta(days=back)
+    yuan = '上' if head_dz in (0, 6, 3, 9) else ('中' if head_dz in (2, 8, 5, 11) else '下')
+    # 符头日落在哪个节气（置闰历）
+    for y in (year, year - 1):
+        jq_idx = None
+        for idx, fu, zhilun in _zhirun_fu_map(y):
+            span = 30 if zhilun else 15
+            if fu <= fu_date < fu + datetime.timedelta(days=span):
+                jq_idx = idx
+                break
+        if jq_idx is not None:
+            break
+    if jq_idx is None:
+        raise ValueError('置闰历未覆盖 %s' % fu_date)
+    dun, shang, zhong, xia = JIEQI_JU[jq_idx]
+    ju = {'上': shang, '中': zhong, '下': xia}[yuan]
+    return dun, ju, yuan, jq_idx
+
+
 # ---------- 排盘层 ----------
 def _earth_stems(dun, ju):
     """地盘三奇六仪：阳遁洛书递增、阴遁递减，戊起局数宫"""
@@ -159,14 +245,19 @@ def _fu_gong(earth, dun_gan):
     raise ValueError('遁干不在地盘')
 
 
-def paipan(year, month, day, hour, minute=0, second=0, day_boundary='zi_start'):
+def paipan(year, month, day, hour, minute=0, second=0, day_boundary='zi_start', method='chaibu'):
     (yg, yz), (mg, mz), (dg, dz), (hg, hz) = four_pillars(year, month, day, hour, minute, second, day_boundary)
 
-    # 1. 节气定局
-    jq = _cur_jieqi(year, month, day, hour, minute, second)
-    dun, shang, zhong, xia = JIEQI_JU[jq]
-    yuan = _yuan((dg, dz))
-    ju = {'上': shang, '中': zhong, '下': xia}[yuan]
+    # 1. 定局（拆补法默认，可选置闰法）
+    if method == 'chaibu':
+        jq = _cur_jieqi(year, month, day, hour, minute, second)
+        dun, shang, zhong, xia = JIEQI_JU[jq]
+        yuan = _yuan((dg, dz))
+        ju = {'上': shang, '中': zhong, '下': xia}[yuan]
+    elif method == 'zhirun':
+        dun, ju, yuan, jq = _zhirun_dingju(dg, dz, year, month, day, hour, day_boundary)
+    else:
+        raise ValueError("method 只支持 'chaibu'（拆补）或 'zhirun'（置闰）")
 
     # 2. 地盘
     earth = _earth_stems(dun, ju)
@@ -244,6 +335,7 @@ def paipan(year, month, day, hour, minute=0, second=0, day_boundary='zi_start'):
         'ju': ju,
         'yuan': yuan,
         'jieqi': JQ_NAME[jq],
+        'method': {'chaibu': '拆补', 'zhirun': '置闰'}[method],
         'xun_dun': dun_gan,
         'fu_star': fu_star, 'fu_door': fu_door, 'fu_gong': fu_gong,
         'palaces': palaces,
@@ -255,7 +347,7 @@ def _render_text(r):
     lines = []
     lines.append(f"四柱：{r['four_pillars']['year']}年 {r['four_pillars']['month']}月 "
                  f"{r['four_pillars']['day']}日 {r['four_pillars']['hour']}时")
-    lines.append(f"定局：{r['dun']}遁 {r['ju']}局（{r['yuan']}元，{r['jieqi']}）")
+    lines.append(f"定局：{r['dun']}遁 {r['ju']}局（{r['yuan']}元，{r['jieqi']}，{r['method']}法）")
     lines.append(f"值符 {r['fu_star']} · 值使 {r['fu_door']} · 落宫 {r['fu_gong']}")
     lines.append("-" * 40)
     for p in r['palaces']:
@@ -500,7 +592,7 @@ def _render_analysis(r, a):
 if __name__ == '__main__':
     import argparse, json, sys
 
-    ap = argparse.ArgumentParser(description='奇门遁甲排盘（转盘 + 拆补 + 时家）')
+    ap = argparse.ArgumentParser(description='奇门遁甲排盘（转盘 + 时家；拆补/置闰 定局）')
     ap.add_argument('pos', nargs='*', type=int, help='位置参数：年 月 日 时 [分] [秒]')
     ap.add_argument('--year', type=int, help='年')
     ap.add_argument('--month', type=int, help='月')
@@ -510,6 +602,8 @@ if __name__ == '__main__':
     ap.add_argument('--second', type=int, default=0, help='秒')
     ap.add_argument('--boundary', choices=['zi_start', 'midnight'], default='zi_start',
                     help='换日规则：zi_start=23点子初换日（默认），midnight=0点换日')
+    ap.add_argument('--method', choices=['chaibu', 'zhirun'], default='chaibu',
+                    help='定局法：chaibu=拆补（默认），zhirun=置闰（超神接气，古籍及《神奇之门》早期实例用）')
     ap.add_argument('--json', action='store_true', help='输出 JSON')
     a = ap.parse_args()
 
@@ -525,7 +619,7 @@ if __name__ == '__main__':
         year, month, day, hour = a.year, a.month, a.day, a.hour
         minute, second = a.minute, a.second
 
-    r = paipan(year, month, day, hour, minute, second, a.boundary)
+    r = paipan(year, month, day, hour, minute, second, a.boundary, a.method)
     if a.json:
         out = dict(r)
         out['analysis'] = analyze(r)
