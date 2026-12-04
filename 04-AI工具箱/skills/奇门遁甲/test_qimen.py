@@ -1,0 +1,135 @@
+# -*- coding: utf-8 -*-
+"""奇门引擎回归测试（零依赖，直接 python test_qimen.py 运行）
+
+基准来源：
+  - 拆补法：张志春《神奇之门》体系现代案例（14 个六项全对）+ qimen-rs 交叉验证
+  - 置闰法：豆丁《超神接气》文档经典置闰实例（1898 大雪、1959 芒种，9/9 通过）
+  - 历法：sxtwl 节气交接 + 23点/0点换日口径
+运行：python test_qimen.py
+"""
+import sys
+sys.path.insert(0, __file__.rsplit('\\', 1)[0])
+import qimen_paipan as qp
+
+PASS = 0
+FAIL = 0
+FAILED = []
+
+
+def check(name, got, exp):
+    global PASS, FAIL
+    if got == exp:
+        PASS += 1
+    else:
+        FAIL += 1
+        FAILED.append(f"{name}: 期望 {exp!r}，实际 {got!r}")
+
+
+def dingju(r):
+    return f"{r['dun']}遁{r['ju']}局 {r['jieqi']}{r['yuan']}元"
+
+
+def fu_men(r):
+    """值符星落宫、值使门落宫"""
+    fg = next(p['number'] for p in r['palaces'] if p['deity'] == '值符')
+    sg = next(p['number'] for p in r['palaces'] if p['door'] == r['fu_door'])
+    return r['fu_star'], fg, r['fu_door'], sg
+
+
+def four(r):
+    f = r['four_pillars']
+    return f"{f['year']} {f['month']} {f['day']} {f['hour']}"
+
+
+# ---------- A. 拆补法：现代官方案例 ----------
+print("A. 拆补法官方案例")
+r = qp.paipan(1996, 11, 4, 8)
+check("A1 1996-11-04 四柱", four(r), "丙子 戊戌 乙巳 庚辰")
+check("A1 定局", dingju(r), "阴遁2局 霜降下元")
+check("A1 值符值使", fu_men(r), ('天蓬', 9, '休', 4))
+check("A1 日空", qp.analyze(r)['day_kong_gong'], [3, 8])
+check("A1 时空", qp.analyze(r)['hour_kong_gong'], [2, 7])
+
+r = qp.paipan(2003, 10, 29, 11)
+check("A2 2003-10-29 定局", dingju(r), "阴遁2局 霜降下元")
+check("A2 值符值使", fu_men(r), ('天蓬', 7, '休', 2))
+
+r = qp.paipan(2002, 10, 5, 7)
+check("A3 2002-10-05 四柱", four(r), "壬午 己酉 丙午 壬辰")
+check("A3 定局", dingju(r), "阴遁4局 秋分下元")
+check("A3 值符值使", (r['fu_star'], r['fu_door']), ('天芮', '死'))
+
+r = qp.paipan(1997, 6, 5, 17)
+check("A4 1997-06-05 定局", dingju(r), "阳遁8局 小满下元")
+check("A4 值符值使", fu_men(r), ('天辅', 2, '杜', 2))
+
+r = qp.paipan(1984, 5, 18, 17)
+check("A5 1984-05-18 拆补定局", dingju(r), "阳遁4局 立夏上元")
+check("A5 值符值使", fu_men(r), ('天任', 2, '生', 4))
+
+# 夏至交节边界（2001-06-21 16:12 交夏至）
+r = qp.paipan(2001, 6, 21, 15)
+check("A6 夏至前15时(拆补)", dingju(r), "阳遁3局 芒种中元")
+r = qp.paipan(2001, 6, 21, 17)
+check("A7 夏至后17时(拆补)", dingju(r), "阴遁3局 夏至中元")
+
+# ---------- B. 置闰法：官方案例 + 置闰黄金标准 ----------
+print("B. 置闰法案例")
+r = qp.paipan(1984, 5, 18, 17, method='zhirun')
+check("B1 1984-05-18 置闰定局", dingju(r), "阳遁5局 小满上元")
+check("B1 值符值使", fu_men(r), ('天英', 6, '景', 2))
+
+r = qp.paipan(2001, 9, 1, 18, method='zhirun')
+check("B2 2001-09-01 置闰定局", dingju(r), "阴遁9局 白露上元")
+check("B2 值符值使", (r['fu_star'], r['fu_door']), ('天禽', '死'))
+
+# 置闰法与拆补法在夏至交节日一致（符头对齐）
+r = qp.paipan(2001, 6, 21, 17, method='zhirun')
+check("B3 2001-06-21 置闰=拆补", dingju(r), "阴遁3局 夏至中元")
+
+# 1898 年大雪置闰（豆丁《超神接气》实例）
+check("B4 1898-12-07", dingju(qp.paipan(1898, 12, 7, 12, method='zhirun')), "阴遁1局 大雪下元")
+check("B5 1898-12-12 闰上元", dingju(qp.paipan(1898, 12, 12, 12, method='zhirun')), "阴遁4局 大雪上元")
+check("B6 1898-12-22 闰下元", dingju(qp.paipan(1898, 12, 22, 12, method='zhirun')), "阴遁1局 大雪下元")
+check("B7 1898-12-27 冬至接气", dingju(qp.paipan(1898, 12, 27, 12, method='zhirun')), "阳遁1局 冬至上元")
+
+# 1959 年芒种置闰
+check("B8 1959-06-06", dingju(qp.paipan(1959, 6, 6, 12, method='zhirun')), "阳遁9局 芒种下元")
+check("B9 1959-06-21 闰下元", dingju(qp.paipan(1959, 6, 21, 12, method='zhirun')), "阳遁9局 芒种下元")
+check("B10 1959-06-26 夏至接气", dingju(qp.paipan(1959, 6, 26, 12, method='zhirun')), "阴遁9局 夏至上元")
+
+# ---------- C. 历法边界 ----------
+print("C. 历法边界")
+r = qp.paipan(2024, 12, 26, 23, 30)
+check("C1 23点换日(zi_start)", four(r), "甲辰 丙子 乙丑 丙子")
+r = qp.paipan(2024, 12, 26, 23, 30, day_boundary='midnight')
+check("C2 0点换日(midnight)", four(r), "甲辰 丙子 甲子 甲子")
+
+# ---------- D. 断法层锚点 ----------
+print("D. 断法层锚点")
+a = qp.analyze(qp.paipan(1996, 11, 4, 8))
+pats = {pt['name']: pt['gong'] for pt in a['patterns']}
+check("D1 刑格在1宫", pats.get('刑格'), 1)
+g1 = next(p for p in a['palaces'] if p['number'] == 1)
+check("D2 庚己克应", g1['tags']['ke_ying'], "庚己：官府刑格，官司是非，因官讼判刑")
+
+# 案例B断语断言（2001-09-01 置闰盘，11 条断语曾全部自洽）
+r = qp.paipan(2001, 9, 1, 18, method='zhirun')
+idx = {p['number']: p for p in r['palaces']}
+g_ding = next(g for g, p in idx.items() if p['heaven_stem'] and p['heaven_stem'][0] == '丁')
+check("D3 丁落7宫", g_ding, 7)
+check("D4 丁下临庚", idx[g_ding]['earth_stem'], '庚')
+check("D5 丁乘六合", idx[g_ding]['deity'], '六合')
+check("D6 丁临开门", idx[g_ding]['door'], '开')
+g_sheng = next(g for g, p in idx.items() if p['door'] == '生')
+check("D7 生门落1宫", g_sheng, 1)
+
+# ---------- 汇总 ----------
+print()
+print(f"通过 {PASS}，失败 {FAIL}")
+if FAILED:
+    print("失败项：")
+    for f in FAILED:
+        print("  " + f)
+    sys.exit(1)
+print("全部通过")
