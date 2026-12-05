@@ -151,6 +151,31 @@ a2 = qp.analyze(qp.paipan(2001, 9, 1, 18, method='zhirun'))
 sp2 = {pt['name']: pt['gong'] for pt in a2['special']}
 check("F2 丁奇升殿在7宫", sp2.get('三奇升殿'), 7)
 
+# ---------- G. 专项断法 ----------
+print("G. 专项断法")
+# 求财用神精确匹配
+check("G1 投资用神", qp.match_yongshen('投资')[0], '求财')
+check("G2 打官司用神", qp.match_yongshen('打官司')[0], '诉讼')
+check("G3 找工作用神", qp.match_yongshen('找工作')[0], '工作')
+check("G4 比赛用神", qp.match_yongshen('比赛')[0], '竞技')
+check("G5 下雨用神", qp.match_yongshen('下雨')[0], '天气')
+
+# 专项断法结构：duangua 应含 zhuanxiang 且含取用神指引 + 结论
+dm = qp.duangua(2024, 5, 18, 17, '婚姻')
+zx = dm['zhuanxiang']
+check("G6 专项断法结构", ('yongshen_guide' in zx and 'conclusions' in zx and 'info' in zx), True)
+hit = {c['say'] for c in zx['conclusions'] if c['hit']}
+# 乙落7宫(兑金) 庚落4宫(巽木)：金克木 → 乙庚相克，婚事难成
+check("G7 乙庚相克触发", any('乙庚相克' in s for s in hit), True)
+
+# 疾病：天芮为病星主用神；天心/乙为医药辅用神
+dz = qp.match_yongshen('身体')
+check("G8 疾病主用神天芮", dz[1][0], '天芮')
+check("G9 疾病辅含天心乙", '天心' in dz[2] and '乙' in dz[2], True)
+
+# 取用神速查表覆盖 13 类专项
+check("G10 专项用神表", len(qp.ZHUANXIANG_YONGSHEN) >= 13, True)
+
 # ---------- 汇总 ----------
 print()
 print(f"通过 {PASS}，失败 {FAIL}")
