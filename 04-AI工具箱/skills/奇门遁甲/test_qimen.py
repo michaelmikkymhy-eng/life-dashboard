@@ -257,6 +257,15 @@ d_north = qp.duangua(2004, 6, 7, 12, '北方会下雨吗')
 reg_n = [c['say'] for c in d_north['zhuanxiang']['conclusions'] if c['hit'] and c['jx'] == '地域']
 check("K6 北方地域修正雨量偏小", any('雨量偏小' in s for s in reg_n), True)
 
+# ---------- L. 城市→方位（地理前置工具） ----------
+print("L. 城市→方位")
+check("L1 杭州→北京=北", qp.city_to_fangwei('杭州', '北京'), '北')
+check("L2 上海→成都=西", qp.city_to_fangwei('上海', '成都'), '西')
+check("L3 北京→广州=南", qp.city_to_fangwei('北京', '广州'), '南')
+check("L4 广州→哈尔滨=东北", qp.city_to_fangwei('广州', '哈尔滨'), '东北')
+check("L5 去「市」后缀容错", qp.city_to_fangwei('杭州市', '北京市'), '北')
+check("L6 未知城市返回None", qp.city_to_fangwei('杭州', '火星城'), None)
+
 # ---------- 汇总 ----------
 print()
 print(f"通过 {PASS}，失败 {FAIL}")
