@@ -25,6 +25,8 @@ def main():
                     help='换日规则：zi_start=23点子初换日（默认），midnight=0点换日')
     ap.add_argument('--method', choices=['chaibu', 'zhirun'], default='chaibu',
                     help='定局法：chaibu=拆补（默认），zhirun=置闰（古籍及《神奇之门》早期实例）')
+    ap.add_argument('--nianming', type=int, default=None,
+                    help='求测人出生年（公历），用于「年命」用神（婚姻/工作/考试/寻人尤其重要）')
     ap.add_argument('--json', action='store_true', help='输出 JSON')
     a = ap.parse_args()
 
@@ -45,7 +47,7 @@ def main():
     if not question:
         question = '综合运势'
 
-    d = qp.duangua(year, month, day, hour, question, minute, second, a.boundary, a.method)
+    d = qp.duangua(year, month, day, hour, question, minute, second, a.boundary, a.method, a.nianming)
 
     if a.json:
         out = dict(d)

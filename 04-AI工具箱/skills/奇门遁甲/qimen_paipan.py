@@ -567,7 +567,8 @@ YONGSHEN = [
      '胎产', ('天芮',), ('日干', '时干', '坤宫', '值符', '六合')),
     (('考试', '学业', '考学', '升学', '成绩', '录取', '求学', '拜师', '高考', '中考'),
      '考试', ('天辅',), ('值符', '值使', '景门', '丁', '日干', '年干')),
-    (('工作', '求职', '升职', '调动', '官运', '仕途', '就业', '跳槽', '晋升', '转业', '退役', '面试', '工作'),
+    (('工作', '求职', '升职', '调动', '官运', '仕途', '就业', '跳槽', '晋升', '转业', '退役', '面试', '工作',
+      '分配', '入职', '应聘', '招聘', '岗位', '选人'),
      '工作', ('开门',), ('值符', '日干', '年干', '月干', '杜门')),
     (('诉讼', '官司', '法律', '仲裁', '起诉', '打官司', '法院', '审判'),
      '诉讼', ('值符',), ('天乙', '开门', '景门', '惊门', '庚')),
@@ -588,7 +589,8 @@ YONGSHEN = [
     (('官非', '是非', '口舌', '纠纷', '争议'),
      '官非', ('惊门',), ('值符', '庚')),
     (('求财', '求财', '财运', '赚钱', '生意', '投资', '买卖', '利润', '进财', '收款',
-      '开店', '交易', '借贷', '讨债', '放贷', '贷款', '借钱'),
+      '开店', '交易', '借贷', '讨债', '放贷', '贷款', '借钱', '开业', '效益', '经营',
+      '商城', '商场', '办厂', '建厂', '合资', '租赁', '承包', '招商', '引资', '店铺'),
      '求财', ('生门', '戊'), ('日干', '时干', '值符', '值使', '六合', '开门')),
     (('出行', '出行', '旅游', '出差', '迁移', '搬家', '远行', '出国'),
      '出行', ('日干',), ('时干', '生门')),
@@ -852,6 +854,19 @@ def match_yongshen(question):
     return '综合', ['日干'], ['值符']
 
 
+# 方位 -> 洛书宫（先匹配复合方位再单字方位）
+DIRECTION_GONG = [('东南', 4), ('西南', 2), ('东北', 8), ('西北', 6),
+                  ('北', 1), ('南', 9), ('东', 3), ('西', 7)]
+
+
+def _direction_gong(text):
+    """从问题文本解析所往方位，返回洛书宫号或 None"""
+    for w, g in DIRECTION_GONG:
+        if w in text:
+            return g
+    return None
+
+
 def _tianyi_gong(r):
     """天乙（值符落宫之地盘星）所落宫，官司诉讼中代表被告"""
     g_fu = r['fu_gong_actual']
@@ -898,8 +913,22 @@ def _find_gong(r, ys):
             h = (p['heaven_stem'] or '')[0] if p['heaven_stem'] else None
             if h == mg:
                 out.append((p['number'], f'月干{mg}（同事/同辈）'))
+    elif ys == '年命':
+        nm = r.get('nianming_gan')
+        if nm:
+            for p in r['palaces']:
+                h = (p['heaven_stem'] or '')[0] if p['heaven_stem'] else None
+                if h == nm:
+                    out.append((p['number'], f'年命{nm}（天盘，本命）'))
+            for p in r['palaces']:
+                if p['earth_stem'] == nm:
+                    out.append((p['number'], f'年命{nm}（地盘，根基）'))
     elif ys == '天乙':
         out.append((_tianyi_gong(r), '天乙（值符落宫地盘之星，被告）'))
+    elif ys == '所往方':
+        g = r.get('direction_gong')
+        if g:
+            out.append((g, f'所往之方（{GUA_XIANG[g]["direction"]}）'))
     elif ys == '值使':
         for p in r['palaces']:
             if p['door'] == r['fu_door']:
@@ -955,12 +984,63 @@ def _gong_rel(g1, g2):
     return '被克'
 
 
+def _wx_rel(wx1, wx2):
+    """两个五行之间的生克关系：生/克/比和/被生/被克"""
+    if wx1 == wx2:
+        return '比和'
+    if _WX_SHENG[wx1] == wx2:
+        return '生'
+    if _WX_KE[wx1] == wx2:
+        return '克'
+    if _WX_SHENG[wx2] == wx1:
+        return '被生'
+    return '被克'
+
+
+def _kun_tianpan_star(r):
+    """坤二宫天盘星（胎产中代表胎儿）"""
+    for p in r['palaces']:
+        if p['number'] == 2:
+            return p['star']
+    return None
+
+
+def _yima_gong(r):
+    """驿马落宫（按日支三合局：申子辰马寅、寅午戌马申、巳酉丑马亥、亥卯未马巳）"""
+    zhi = r['four_pillars']['day'][1]   # 日支字符（r['four_pillars']['day'] 为干支字符串）
+    if zhi in '申子辰':
+        ma = '寅'
+    elif zhi in '寅午戌':
+        ma = '申'
+    elif zhi in '巳酉丑':
+        ma = '亥'
+    else:                                # 亥卯未
+        ma = '巳'
+    return ZHI_GONG[ma]
+
+
 def duangua(year, month, day, hour, question, minute=0, second=0,
-            day_boundary='zi_start', method='chaibu'):
-    """时间 + 问题 → 结构化断卦事实包（盘面+定式+用神落宫+应期提示）"""
+            day_boundary='zi_start', method='chaibu', nianming=None):
+    """时间 + 问题 → 结构化断卦事实包（盘面+定式+用神落宫+应期提示）。
+
+    nianming：求测人出生年（公历），用于「年命」用神；缺省则用日干近似本命。
+    """
     r = paipan(year, month, day, hour, minute, second, day_boundary, method)
+    # 年命：出生年年干（以立春为界），存入 r 供 _find_gong 取「年命」用神
+    if nianming is not None:
+        r['nianming_gan'] = GAN[(nianming - 4) % 10]
+        r['nianming_year'] = nianming
+    # 所往之方：从问题文本解析方位，供出行/寻人等方向断法
+    _dg = _direction_gong(question)
+    if _dg is not None:
+        r['direction_gong'] = _dg
     a = analyze(r)
     category, zhu, fu = match_yongshen(question)
+    if nianming is not None and category in ('工作', '考试', '婚姻', '寻人', '诉讼'):
+        # 张志春：婚姻/工作/考试/寻人兼看年命，作为并列本命用神
+        zhu = list(zhu)
+        if '年命' not in zhu:
+            zhu.append('年命')
 
     idx = {p['number']: p for p in r['palaces']}
 
@@ -1117,7 +1197,9 @@ ZHUANXIANG_RULES = {
         (('rel', '值符', '日干', '生'), '吉', '主考官（值符）生考生，得录取'),
         (('rel', '日干', '天辅', '克'), '吉', '考生克考试院，凭实力也能考入较好学校'),
         (('rel', '天辅', '日干', '克'), '凶', '考试院克考生，考不上'),
+        (('rel', '天辅', '年命', '生'), '吉', '考试院（天辅）生年命（本命），能录取'),
         (('wang', '日干'), '吉', '考生落宫旺相，自身条件好'),
+        (('wang', '年命'), '吉', '年命（本命）旺相，自身条件好'),
         (('kong', '日干'), '凶', '考生落宫空亡，考试落空、难录取'),
         (('wang', '丁'), '吉', '丁奇（文章）旺相，答题水平高'),
         (('wang', '景门'), '吉', '景门（试卷）旺相，答卷状态好'),
@@ -1128,6 +1210,8 @@ ZHUANXIANG_RULES = {
         (('rel', '开门', '日干', '克'), '凶', '开门克身，得不到官职或工作'),
         (('rel', '值符', '日干', '克'), '凶', '顶头上司（值符）克身，上司不喜'),
         (('rel', '年干', '日干', '克'), '凶', '上级领导（年干）克身，上级不喜'),
+        (('rel', '值符', '年命', '生'), '吉', '顶头上司（值符）生年命（本命），上司赏识、晋升有望'),
+        (('wang', '年命'), '吉', '年命（本命）旺相，自身条件好、得天时'),
         (('kong', '开门'), '凶', '开门（官位）空亡，必革职或不得位'),
         (('mu', '日干'), '凶', '自身（日干）入墓，降罚或招罪戾'),
     ],
@@ -1189,23 +1273,127 @@ ZHUANXIANG_RULES = {
         (('rel', '日干', '时干', '克'), '平', '自身克所去之地，可出行但需克服阻碍'),
         (('rel', '时干', '日干', '克'), '凶', '所去之地克身，出行不顺'),
         (('deji', '日干'), '吉', '出行人得吉门吉格，出行顺遂'),
+        (('rel', '所往方', '日干', '生'), '吉', '所往之方生身，出行顺利'),
+        (('rel', '所往方', '日干', '比和'), '吉', '所往之方与身比和，出行顺利'),
+        (('rel', '日干', '所往方', '克'), '平', '自身克所往之方，可出行但需克服阻碍'),
+        (('rel', '所往方', '日干', '克'), '凶', '所往之方克身，出行不顺、有险'),
     ],
     '胎产': [
         (('shen', '天芮', '白虎'), '吉', '产母（天芮）乘白虎（血光神），生产速'),
         (('zhen', '伏吟'), '平', '伏吟，子恋母腹，胎稳而产迟'),
+        (('tai', '克'), '平', '母（天芮）克胎儿之星，主产速；主子稍弱，得旺相吉格则无碍'),
+        (('tai', '被生'), '平', '胎儿之星生母（天芮），子恋母腹、产迟'),
+        (('tai', '被克'), '凶', '胎儿之星克母（天芮），子克母、母有凶险'),
+        (('tai', '比和'), '吉', '母胎比和，胎安产顺'),
     ],
     '阳宅': [
         (('rel', '生门', '日干', '生'), '吉', '宅（生门）生人（日干），居住顺利、家业兴'),
         (('rel', '生门', '日干', '克'), '凶', '宅克人，居住不利、耗损'),
         (('kong', '生门'), '凶', '宅（生门）空亡，房宅不实或难成'),
         (('deji', '生门'), '吉', '宅得三奇吉格，房屋风水好'),
+        (('ma',), '平', '时干临驿马，宅气不安稳、有迁动之象'),
     ],
     '阴宅': [
         (('rel', '死门', '日干', '生'), '吉', '阴宅（死门）生人（日干），风水吉、荫庇后人'),
         (('rel', '死门', '日干', '克'), '凶', '阴宅克人，风水凶'),
         (('kong', '死门'), '凶', '坟地（死门）空亡，不吉'),
+        (('ma',), '平', '时干临驿马，气场不安、有迁动之象'),
     ],
 }
+
+# 求财细分（张志春：交易/投资/买货/卖货/房地产/开店/合伙/借贷/放贷/讨债）
+QIUCai_SUB_KEYWORDS = [
+    ('讨债', ('讨债', '要账', '催款', '追债')),
+    ('放贷', ('放贷', '放款', '放债')),
+    ('借贷', ('借钱', '贷款', '借款', '借贷', '融资')),
+    ('合伙', ('合伙', '合资', '合办')),
+    ('开店', ('开店', '店铺', '门面', '商铺', '商店', '商城', '商场', '开业', '门市')),
+    ('房地产', ('房地产', '买地', '卖地', '地皮', '置业', '炒房')),
+    ('卖货', ('卖货', '出货', '销售', '推销', '甩卖')),
+    ('买货', ('买货', '进货', '采购', '订货')),
+    ('投资', ('投资', '参股', '入股')),
+    ('交易', ('交易', '买卖', '购买', '出售', '成交')),
+]
+
+QIUCai_SUB_RULES = {
+    '交易': [
+        (('rel', '日干', '时干', '生'), '平', '日干（买主）生时干（卖主/货），利卖方'),
+        (('rel', '时干', '日干', '生'), '吉', '时干生日干，利买方（我）'),
+        (('rel', '日干', '时干', '克'), '平', '日干克时干，买主（我）不愿要'),
+        (('rel', '时干', '日干', '克'), '平', '时干克日干，卖主不愿卖'),
+        (('same', '日干', '时干'), '吉', '日干时干比和，公平交易、可成交'),
+        (('kong', '时干'), '凶', '时干（对方/货）空亡，交易不成'),
+        (('kong', '日干'), '凶', '日干（我）空亡，交易不成'),
+    ],
+    '投资': [
+        (('rel', '生门', '戊', '生'), '吉', '生门（利息）生戊（资本），获倍利'),
+        (('rel', '生门', '戊', '比和'), '吉', '生门与戊比和，得中利'),
+        (('rel', '生门', '戊', '克'), '凶', '生门克戊且逢凶格，必赔本'),
+        (('rel', '戊', '生门', '生'), '平', '戊（资本）生生门，添资仍可获利'),
+        (('kong', '生门'), '凶', '生门空亡，无利润'),
+    ],
+    '买货': [
+        (('wang', '时干'), '吉', '时干（货）旺相得吉，货的质量好'),
+        (('rel', '时干', '日干', '生'), '吉', '货（时干）生身（日干），好货孬货终有利'),
+        (('rel', '时干', '日干', '克'), '凶', '货克身，或货空亡墓绝，无利'),
+        (('kong', '时干'), '凶', '货（时干）空亡，无货或货不实'),
+    ],
+    '卖货': [
+        (('rel', '值使', '值符', '生'), '吉', '值使（买方）生值符（卖方），可卖出'),
+        (('rel', '值使', '值符', '比和'), '吉', '值符值使比和，可卖出'),
+        (('rel', '值符', '值使', '生'), '平', '值符生值使，卖不出'),
+        (('rel', '值符', '值使', '克'), '平', '值符克值使，卖不出'),
+        (('rel', '时干', '生门', '生'), '吉', '货（时干）生利润（生门），可获利'),
+        (('rel', '时干', '日干', '克'), '凶', '货克身（日干），必赔本'),
+    ],
+    '房地产': [
+        (('rel', '生门', '值符', '生'), '吉', '宅（生门）生值符（买主），买后发达'),
+        (('rel', '死门', '值符', '生'), '吉', '地（死门）生值符，买地有利'),
+        (('rel', '生门', '值符', '克'), '凶', '宅克值符（买主），买后破败'),
+        (('rel', '死门', '值符', '克'), '凶', '地克值符，买地不利'),
+        (('deji', '生门'), '吉', '宅得三奇吉格，房宅好'),
+    ],
+    '开店': [
+        (('rel', '开门', '日干', '生'), '吉', '开门（店铺）生身（日干），开店大吉大利'),
+        (('rel', '开门', '日干', '克'), '凶', '开门（店铺）克身，开店破财'),
+        (('kong', '开门'), '凶', '开门（店铺）空亡，开不成或停产'),
+        (('deji', '开门'), '吉', '店铺得奇得吉格，生意兴隆'),
+    ],
+    '合伙': [
+        (('rel', '时干', '日干', '生'), '吉', '对方（时干）生我方（日干），对我有利'),
+        (('rel', '日干', '时干', '生'), '平', '我方生对方，对他方有利'),
+        (('rel', '日干', '时干', '比和'), '平', '双方比和，公平合伙'),
+        (('rel', '时干', '日干', '克'), '凶', '对方克我方，对我不利'),
+        (('rel', '日干', '时干', '克'), '平', '我方克对方，对他不利'),
+    ],
+    '借贷': [
+        (('rel', '值符', '值使', '生'), '吉', '值符（银行/物主）生值使（借贷人），可借到'),
+        (('rel', '值使', '值符', '克'), '吉', '值使克值符，可借到'),
+        (('rel', '值符', '值使', '克'), '凶', '值符克值使，借不到'),
+        (('rel', '值使', '值符', '生'), '凶', '值使生值符，借不到'),
+        (('kong', '值符'), '凶', '值符（物主/银行）空亡，借贷不成'),
+        (('kong', '值使'), '凶', '值使（借贷人）空亡，借贷不成'),
+    ],
+    '放贷': [
+        (('rel', '值符', '天乙', '克'), '吉', '值符（银行）克天乙（借贷人），本息可还'),
+        (('rel', '天乙', '值符', '生'), '吉', '天乙生值符，本息全还'),
+        (('rel', '值符', '天乙', '生'), '凶', '值符生天乙，放款有去无回'),
+    ],
+    '讨债': [
+        (('rel', '伤门', '天乙', '克'), '平', '伤门（讨债人）克天乙（欠债人），实心去讨'),
+        (('rel', '伤门', '值符', '生'), '吉', '伤门生值符且克天乙，能讨回'),
+        (('rel', '伤门', '天乙', '生'), '凶', '伤门生天乙、克值符，讨不回'),
+        (('rel', '天乙', '值符', '生'), '吉', '天乙（欠债人）生值符（债主），本息可还'),
+    ],
+}
+
+
+def _qiucai_subtype(question):
+    """求财细分识别：返回子项名或 None"""
+    for name, kws in QIUCai_SUB_KEYWORDS:
+        if any(k in question for k in kws):
+            return name
+    return None
 
 
 def _eval_cond(r, a, cond):
@@ -1259,25 +1447,56 @@ def _eval_cond(r, a, cond):
         return _deji(r, a, cond[1])
     if t == 'zhen':
         return any(cond[1] in z for z in a['zhen'])
+    if t == 'tai':
+        # 胎产：天芮(母)五行 对 坤宫天盘星(胎儿)五行 的关系
+        star = _kun_tianpan_star(r)
+        if star is None:
+            return False
+        return _wx_rel(STAR_WX['天芮'], STAR_WX[star]) == cond[1]
+    if t == 'ma':
+        # 驿马：时干天盘落宫 == 驿马宫
+        return _ys_gong(r, '时干') == _yima_gong(r)
     return False
+
+
+def _cond_weight(cond):
+    """条件权重：受制/落空(3) > 用神生克(2) > 旺衰得奇乘神(1)，用于消解矛盾结论"""
+    t = cond[0]
+    if t in ('kong', 'mu', 'zhen'):
+        return 3
+    if t in ('rel', 'chong', 'same', 'shen', 'tai'):
+        return 2
+    return 1
 
 
 def _zhuanxiang_duanfa(d):
     """专项断法：按事项类别套用张志春分类断法规则，产出结构化结论"""
     r, a = d['r'], d['a']
     cat = d['category']
-    rules = ZHUANXIANG_RULES.get(cat, [])
+    rules = list(ZHUANXIANG_RULES.get(cat, []))
+    subtype = None
+    if cat == '求财':
+        subtype = _qiucai_subtype(d['question'])
+        if subtype:
+            rules += QIUCai_SUB_RULES.get(subtype, [])
     conclusions = []
     for cond, jx, say in rules:
         try:
             hit = _eval_cond(r, a, cond)
         except Exception:
             hit = False
-        conclusions.append({'jx': jx, 'say': say, 'hit': hit})
+        conclusions.append({'jx': jx, 'say': say, 'hit': hit, 'weight': _cond_weight(cond)})
+
+    # 按权重拆分：决定性(weight>=2) 与 程度参考(weight==1)，避免「破财」与「财星旺相」并列矛盾
+    hit = [c for c in conclusions if c['hit']]
+    primary = [c for c in hit if c['weight'] >= 2]
+    degree = [c for c in hit if c['weight'] < 2]
 
     # 自动取象信息（方向/部位/类象，确定性输出）
     info = []
     info.append('取用神：' + ZHUANXIANG_YONGSHEN.get(cat, '日干为主、值符为辅'))
+    if subtype:
+        info.append(f'求财细分：{subtype}（按张志春{subtype}断法）')
     if cat == '疾病':
         g = _ys_gong(r, '天芮')
         if g is not None:
@@ -1289,6 +1508,10 @@ def _zhuanxiang_duanfa(d):
         gd = _ys_gong(r, '杜门')
         if gd is not None:
             info.append(f'杜门落{gd}宫，若系潜逃，躲藏方向主{ GUA_XIANG[gd]["direction"] }方')
+        if r.get('nianming_gan'):
+            gm = _ys_gong(r, '年命')
+            if gm is not None:
+                info.append(f'年命（本命）落{gm}宫，最终落脚方向主{ GUA_XIANG[gm]["direction"] }方')
     if cat == '失物':
         g = _ys_gong(r, '时干')
         if g is not None:
@@ -1316,8 +1539,11 @@ def _zhuanxiang_duanfa(d):
             info.append(f'主队（地盘时干）落{gz}宫（{GUA_XIANG[gz]["gua"]}）')
         if gk is not None:
             info.append(f'客队（天盘时干）落{gk}宫（{GUA_XIANG[gk]["gua"]}）')
+    if cat == '出行' and r.get('direction_gong'):
+        g = r['direction_gong']
+        info.append(f'所往之方：{GUA_XIANG[g]["direction"]}（{GUA_XIANG[g]["gua"]}）落{g}宫')
     return {'yongshen_guide': ZHUANXIANG_YONGSHEN.get(cat, ''),
-            'conclusions': conclusions, 'info': info}
+            'conclusions': conclusions, 'primary': primary, 'degree': degree, 'info': info}
 
 
 def _auto_judge(d):
@@ -1494,12 +1720,18 @@ def _render_duangua(d):
     if zx.get('info'):
         for i in zx['info']:
             lines.append(f"  · {i}")
-    hit_lines = [c for c in zx.get('conclusions', []) if c['hit']]
-    if hit_lines:
-        for c in hit_lines:
+    primary = zx.get('primary', [])
+    degree = zx.get('degree', [])
+    if primary:
+        for c in primary:
             mark = {'吉': '✓', '凶': '✗', '平': '○', '晴': '☀', '雨': '☂', '风': '☁'}.get(c['jx'], '·')
             lines.append(f"  {mark}[{c['jx']}] {c['say']}")
-    else:
+    if degree:
+        lines.append('  程度参考：')
+        for c in degree:
+            mark = {'吉': '✓', '凶': '✗', '平': '○', '晴': '☀', '雨': '☂', '风': '☁'}.get(c['jx'], '·')
+            lines.append(f"    {mark}[{c['jx']}] {c['say']}")
+    if not primary and not degree:
         lines.append('  · 本类事项盘面未见明确专项断法触发（生克关系不明显），以综合判断为准')
     lines.append('')
     j = d['judge']

@@ -176,6 +176,32 @@ check("G9 疾病辅含天心乙", '天心' in dz[2] and '乙' in dz[2], True)
 # 取用神速查表覆盖 13 类专项
 check("G10 专项用神表", len(qp.ZHUANXIANG_YONGSHEN) >= 13, True)
 
+# 年命用神（张志春：婚姻/工作/考试/寻人兼看年命）
+check("G11 年命干计算", qp.GAN[(1973 - 4) % 10], '癸')
+dn = qp.duangua(1996, 11, 4, 8, '母测子毕业分配', nianming=1973)
+nm_gong = next((s['gong'] for s in dn['zhu_states'] if s['desc'].startswith('年命癸（天盘')), None)
+check("G12 年命癸天盘落4宫", nm_gong, 4)
+check("G13 年命入主用神", '年命' in dn['zhu_yongshen'], True)
+
+# 求财细分
+check("G14 开店细分", qp._qiucai_subtype('开店做生意'), '开店')
+check("G15 借贷细分", qp._qiucai_subtype('向银行贷款'), '借贷')
+check("G16 讨债细分", qp._qiucai_subtype('讨债'), '讨债')
+d_loan = qp.duangua(2024, 12, 26, 3, '向银行贷款')
+check("G17 借贷细分入info", any('借贷' in i for i in d_loan['zhuanxiang']['info']), True)
+
+# 方向类断法
+check("G18 南方->9宫", qp._direction_gong('去南方出差'), 9)
+check("G19 东南->4宫", qp._direction_gong('东南方向'), 4)
+check("G20 西北->6宫", qp._direction_gong('往西北走'), 6)
+d_trip = qp.duangua(2024, 12, 26, 3, '去南方出差')
+check("G21 出行方向入info", any('南' in i for i in d_trip['zhuanxiang']['info']), True)
+
+# 胎产：坤宫天盘星(胎儿)与天芮(母)生克；驿马
+dt = qp.duangua(2024, 5, 18, 17, '怀孕生产')
+check("G22 胎产母胎比和", any('母胎比和' in c['say'] for c in dt['zhuanxiang']['primary']), True)
+check("G23 驿马(午日->申2宫)", qp._yima_gong(qp.paipan(2024, 5, 18, 17)), 2)
+
 # ---------- 汇总 ----------
 print()
 print(f"通过 {PASS}，失败 {FAIL}")
