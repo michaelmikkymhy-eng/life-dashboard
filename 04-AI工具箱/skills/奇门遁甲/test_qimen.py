@@ -218,6 +218,14 @@ dm = qp.duangua(2001, 4, 6, 16, '婚姻')
 hits = {c['say'] for c in dm['zhuanxiang']['conclusions'] if c['hit']}
 check("H10 乙地盘临丙插足", any('地盘临丙' in s for s in hits), True)
 
+# ---------- I. 九星旺相休囚废（《开悟之门》落宫为主） ----------
+print("I. 九星旺相休囚废")
+check("I1 天蓬(水)落坎1(水)=相", qp._star_wang_fei('水', '水'), '相')
+check("I2 天蓬(水)落震3(木)=旺", qp._star_wang_fei('水', '木'), '旺')
+check("I3 天蓬(水)落离9(火)=休", qp._star_wang_fei('水', '火'), '休')
+check("I4 天蓬(水)落乾6(金)=废", qp._star_wang_fei('水', '金'), '废')
+check("I5 天蓬(水)落坤2(土)=囚", qp._star_wang_fei('水', '土'), '囚')
+
 # ---------- 汇总 ----------
 print()
 print(f"通过 {PASS}，失败 {FAIL}")

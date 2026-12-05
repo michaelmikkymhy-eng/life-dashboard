@@ -479,6 +479,18 @@ PATTERNS = {
     '癸癸': ('天网四张', '凶', '行人失伴，病讼皆伤，动止乖张'),
 }
 
+# 术语别名对照：张志春两书对同一克应/格局命名不一，引擎沿用《神奇之门》主名，
+# 此处固化两书别名与出处，供口径统一（不改引擎主名，仅作对照）
+GAN_KE_ALIAS = {
+    '庚戊': '《神奇之门》天乙伏宫 ／《开悟之门》值符伏宫（主）、天乙伏宫（别名）',
+    '戊庚': '两书一致：值符飞宫（别名飞宫格）',
+    '壬壬': '《神奇之门》蛇入地罗 ／《开悟之门》天狱自刑（主）、蛇入地罗（别名）',
+    '辛庚': '《神奇之门》白虎出力 ／《开悟之门》天狱自刑（主）、白虎出力（别名）',
+    '辛癸': '两书一致：天牢华盖（《开悟之门》别名虎投地网）',
+    '庚壬': '两书一致：小格（别名上格、移荡格）',
+    '庚癸': '两书一致：大格（行人章误作“移荡格”系笔误）',
+}
+
 # 八卦万物类象（张志春《神奇之门》体系，供取象断事）
 GUA_XIANG = {
     1: {'gua': '坎', 'wx': '水', 'direction': '北', 'person': '中男、盗贼、酒色之徒',
@@ -747,6 +759,8 @@ def _special_patterns(r):
             add('三奇升殿', '吉', n, '丙奇到离9宫，月照端门，贵人升殿')
         if h == '丁' and n == 7:
             add('三奇升殿', '吉', n, '丁奇到兑7宫，星见西方，贵人升殿')
+        if h == '乙' and n == 3:
+            add('奇游禄位', '吉', n, '乙奇到震3宫临禄地')
         if h == '丙' and n == 4:
             add('奇游禄位', '吉', n, '丙奇到巽4宫临禄地')
         if h == '丁' and n == 9:
@@ -777,12 +791,12 @@ def _special_patterns(r):
               '戊': '癸', '癸': '戊'}
         if e and he.get(h) == e:
             add('奇仪相合', '吉', n, f'{h}+{e}相合，主和解、了结、平局')
-        # 门宫和义
+        # 门宫和义（张志春《开悟之门》纠正：门生宫为“和”，宫生门为“义”）
         if door and GONG_WX.get(n) and DOOR_WX.get(door):
-            if _WX_SHENG[GONG_WX[n]] == DOOR_WX[door]:
-                add('门宫和', '吉', n, f'{door}门，宫生门为和')
-            elif _WX_SHENG[DOOR_WX[door]] == GONG_WX[n]:
-                add('门宫义', '吉', n, f'{door}门，门生宫为义')
+            if _WX_SHENG[DOOR_WX[door]] == GONG_WX[n]:
+                add('门宫和', '吉', n, f'{door}门，门生宫为和')
+            elif _WX_SHENG[GONG_WX[n]] == DOOR_WX[door]:
+                add('门宫义', '吉', n, f'{door}门，宫生门为义')
         # 悖格：丙加值符 / 值符加丙
         if (h == '丙' and e == xun_dun) or (h == xun_dun and e == '丙'):
             add('悖格', '凶', n, '丙与值符相犯，防过激生乱，得三吉门可解')
@@ -1144,6 +1158,23 @@ def _wang_state(gua_wx, month_wx):
         return '囚'
     if _WX_KE[month_wx] == gua_wx:
         return '死'
+    return '平'
+
+
+def _star_wang_fei(star_wx, gong_wx):
+    """九星旺相休囚废（以落宫为主，兼看月令；张志春《开悟之门》）：
+    我生之宫=旺，与我同行=相，我克之宫=休，生我之宫=废，克我之宫=囚。
+    口诀：与我同行即为相，我生之月诚为旺，废于父母休于财，囚于鬼兮真不妄。"""
+    if star_wx == gong_wx:
+        return '相'
+    if _WX_SHENG[star_wx] == gong_wx:   # 星生宫（我生）= 旺
+        return '旺'
+    if _WX_KE[star_wx] == gong_wx:      # 星克宫（我克）= 休
+        return '休'
+    if _WX_SHENG[gong_wx] == star_wx:   # 宫生星（生我）= 废
+        return '废'
+    if _WX_KE[gong_wx] == star_wx:      # 宫克星（克我）= 囚
+        return '囚'
     return '平'
 
 
@@ -1597,7 +1628,7 @@ def _zhuanxiang_duanfa(d):
         for star, kw in (('天英', '晴'), ('天柱', '雨'), ('天蓬', '雨'), ('天辅', '风')):
             g = _ys_gong(r, star)
             if g is not None:
-                st = _wang_state(GONG_WX[g], a['month_wx'])
+                st = _star_wang_fei(STAR_WX[star], GONG_WX[g])
                 parts.append(f'{star}（{STAR_WEATHER[star]}）落{g}宫{st}')
         if parts:
             info.append('气象星落宫状态：' + '；'.join(parts))
