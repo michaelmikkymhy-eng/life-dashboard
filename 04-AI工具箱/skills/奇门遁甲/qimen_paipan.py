@@ -1705,6 +1705,16 @@ def _weather_duanfa(r, a):
             else:
                 add('河水', f'{ys}临庚格，河水发涨但不至于决堤', True, 2)
 
+    # —— 地域修正（书：生活的区域不同，雨量程度不同；南方雨偏大、北方雨偏小）——
+    dir_g = r.get('direction_gong')
+    if dir_g is not None:
+        if dir_g == 9:
+            add('地域', '求测地偏南（离火、南方湿润），雨量偏大（书：癸雨在南方为中雨）', True, 1)
+        elif dir_g == 1:
+            add('地域', '求测地偏北（坎水、北方干燥），雨量偏小（书：癸雨在北方为小雨）', True, 1)
+        else:
+            add('地域', f'求测地方位{dir_g}宫（{GUA_XIANG[dir_g]["gua"]}），书里未给该方位的雨量修正规则，仅作方位参考', True, 1)
+
     return res
 
 

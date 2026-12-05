@@ -249,6 +249,13 @@ check("K3 临伤门主雷阵雨", any('雷阵雨' in s for s in yu), True)
 dw = qp.duangua(2004, 6, 7, 12, '天气')
 cats = {c['jx'] for c in dw['zhuanxiang']['conclusions']}
 check("K4 天气含雨雪风类结论", {'雨', '雪', '风'} <= cats, True)
+# 地域修正：从问题文本解析方位（书：南方雨偏大、北方雨偏小）
+d_south = qp.duangua(2004, 6, 7, 12, '南方会下雨吗')
+reg_s = [c['say'] for c in d_south['zhuanxiang']['conclusions'] if c['hit'] and c['jx'] == '地域']
+check("K5 南方地域修正雨量偏大", any('雨量偏大' in s for s in reg_s), True)
+d_north = qp.duangua(2004, 6, 7, 12, '北方会下雨吗')
+reg_n = [c['say'] for c in d_north['zhuanxiang']['conclusions'] if c['hit'] and c['jx'] == '地域']
+check("K6 北方地域修正雨量偏小", any('雨量偏小' in s for s in reg_n), True)
 
 # ---------- 汇总 ----------
 print()
