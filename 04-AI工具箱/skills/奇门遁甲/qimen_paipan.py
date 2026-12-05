@@ -1190,6 +1190,21 @@ ZHUANXIANG_RULES = {
         (('rel', '时干', '日干', '克'), '凶', '所去之地克身，出行不顺'),
         (('deji', '日干'), '吉', '出行人得吉门吉格，出行顺遂'),
     ],
+    '胎产': [
+        (('shen', '天芮', '白虎'), '吉', '产母（天芮）乘白虎（血光神），生产速'),
+        (('zhen', '伏吟'), '平', '伏吟，子恋母腹，胎稳而产迟'),
+    ],
+    '阳宅': [
+        (('rel', '生门', '日干', '生'), '吉', '宅（生门）生人（日干），居住顺利、家业兴'),
+        (('rel', '生门', '日干', '克'), '凶', '宅克人，居住不利、耗损'),
+        (('kong', '生门'), '凶', '宅（生门）空亡，房宅不实或难成'),
+        (('deji', '生门'), '吉', '宅得三奇吉格，房屋风水好'),
+    ],
+    '阴宅': [
+        (('rel', '死门', '日干', '生'), '吉', '阴宅（死门）生人（日干），风水吉、荫庇后人'),
+        (('rel', '死门', '日干', '克'), '凶', '阴宅克人，风水凶'),
+        (('kong', '死门'), '凶', '坟地（死门）空亡，不吉'),
+    ],
 }
 
 
@@ -1207,6 +1222,14 @@ def _eval_cond(r, a, cond):
         _, x, y = cond
         gx, gy = _ys_gong(r, x), _ys_gong(r, y)
         return gx is not None and gx == gy
+    if t == 'shen':
+        _, x, name = cond
+        g = _ys_gong(r, x)
+        if g is None or g == 5:
+            return False
+        idx = {p['number']: p for p in r['palaces']}
+        p = idx.get(g)
+        return p is not None and p['deity'] == name
     if t == 'kong':
         g = _ys_gong(r, cond[1])
         return g in set(a['day_kong_gong']) or g in set(a['hour_kong_gong'])
