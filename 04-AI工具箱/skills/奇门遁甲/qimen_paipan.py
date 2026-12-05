@@ -371,8 +371,10 @@ ZHI_WX = {'子': '水', '丑': '土', '寅': '木', '卯': '木', '辰': '土', 
 ZHI_GONG = {'子': 1, '丑': 8, '寅': 8, '卯': 3, '辰': 4, '巳': 4, '午': 9, '未': 2, '申': 2, '酉': 7, '戌': 6, '亥': 6}
 OPPOSITE = {1: 9, 9: 1, 2: 8, 8: 2, 3: 7, 7: 3, 4: 6, 6: 4, 5: 5}
 
-# 天盘干入墓宫（三奇六仪入墓）
-GAN_MU = {'乙': 2, '丙': 6, '丁': 8, '戊': 6, '己': 8, '庚': 8, '辛': 4, '壬': 4, '癸': 2}
+# 天盘干入墓宫（三奇六仪入墓，按天干阴阳十二长生之墓）
+GAN_MU = {'乙': 6, '丙': 6, '丁': 8, '戊': 6, '己': 8, '庚': 8, '辛': 4, '壬': 4, '癸': 2}
+# 天干十二长生起始（长生地支索引；阳干顺行、阴干逆行，土随火：戊同丙、己同丁）
+GAN_CHANGSHENG = {'甲': 11, '乙': 6, '丙': 2, '丁': 9, '戊': 2, '己': 9, '庚': 5, '辛': 0, '壬': 8, '癸': 3}
 # 六仪击刑（天盘六仪落宫，宫支与旬首地支相刑）
 JI_XING = {'戊': 3, '己': 2, '庚': 8, '辛': 9, '壬': 4, '癸': 4}
 
@@ -426,7 +428,7 @@ GAN_KE_YING = {
     '庚乙': '太白逢星，退吉进凶，谋为不利',
     '庚丙': '太白入荧，占贼必来，为客进利，为主破财',
     '庚丁': '亭亭之格，因私匿起官司，门吉有救，门凶事凶',
-    '庚戊': '天乙伏宫，谋为百事皆凶',
+    '庚戊': '值符伏宫，谋为百事皆凶',
     '庚己': '刑格，官司被重刑',
     '庚庚': '太白同宫，官灾横祸，兄弟雷攻',
     '庚辛': '白虎干格，远行不利，诸事有灾殃',
@@ -437,7 +439,7 @@ GAN_KE_YING = {
     '辛丁': '狱神得奇，经商获倍利，囚人逢赦',
     '辛戊': '困龙被伤，官司破败屈抑，守分吉妄动祸',
     '辛己': '入狱自刑，奴仆背主，讼难伸',
-    '辛庚': '白虎出力，主客相残，刀刃相接；逊让退步稍可，强进血溅衣衫',
+    '辛庚': '天狱自刑，主客相残，刀刃相接；逊让退步稍可，强进血溅衣衫',
     '辛辛': '伏吟天庭，公废私就，讼狱自罹罪名',
     '辛壬': '凶蛇入狱，两男争女，讼狱不息，先动失理',
     '辛癸': '天牢华盖，日月失明，误入天网，动止乖张',
@@ -448,7 +450,7 @@ GAN_KE_YING = {
     '壬己': '反吟蛇刑，大祸将至，顺手可吉，词讼理屈',
     '壬庚': '太白擒蛇，刑狱公平，立剖邪正',
     '壬辛': '腾蛇相缠，外人缠绕，内事索索，动荡不安',
-    '壬壬': '蛇入地罗，外人缠绕，内事索索，吉门吉星庶免蹉跎',
+    '壬壬': '天狱自刑，外人缠绕，内事索索，吉门吉星庶免蹉跎',
     '壬癸': '幼女奸淫，家有丑声，门吉星凶反祸相仍',
     '癸乙': '华盖逢星，贵人禄位，常人平安',
     '癸丙': '华盖悖格，贵贱逢之皆不利',
@@ -471,7 +473,7 @@ PATTERNS = {
     '癸丁': ('腾蛇夭矫', '凶', '主惊恐怪异，官司文书，火焚之灾'),
     '丙庚': ('荧入太白', '凶', '主门户破败，盗贼耗失，破财'),
     '庚丙': ('太白入荧', '凶', '主贼盗来侵，为主破财，为客得利'),
-    '庚戊': ('天乙伏宫', '凶', '百事不利，谋为皆阻'),
+    '庚戊': ('值符伏宫', '凶', '百事不利，谋为皆阻'),
     '戊庚': ('值符飞宫', '凶', '吉事成凶，凶事更凶'),
     '庚己': ('刑格', '凶', '主刑狱官司，重刑加身'),
     '庚壬': ('小格', '凶', '远走迷失，音信难通'),
@@ -479,13 +481,13 @@ PATTERNS = {
     '癸癸': ('天网四张', '凶', '行人失伴，病讼皆伤，动止乖张'),
 }
 
-# 术语别名对照：张志春两书对同一克应/格局命名不一，引擎沿用《神奇之门》主名，
-# 此处固化两书别名与出处，供口径统一（不改引擎主名，仅作对照）
+# 术语别名对照：张志春两书对同一克应/格局命名不一，引擎以《开悟之门》（后期成熟体系）主名为准，
+# 此处固化《神奇之门》别名与出处，供口径统一
 GAN_KE_ALIAS = {
-    '庚戊': '《神奇之门》天乙伏宫 ／《开悟之门》值符伏宫（主）、天乙伏宫（别名）',
+    '庚戊': '值符伏宫（《开悟之门》主，引擎沿用）＝天乙伏宫（《神奇之门》别名）',
     '戊庚': '两书一致：值符飞宫（别名飞宫格）',
-    '壬壬': '《神奇之门》蛇入地罗 ／《开悟之门》天狱自刑（主）、蛇入地罗（别名）',
-    '辛庚': '《神奇之门》白虎出力 ／《开悟之门》天狱自刑（主）、白虎出力（别名）',
+    '壬壬': '天狱自刑（《开悟之门》主，引擎沿用）＝蛇入地罗（《神奇之门》别名）',
+    '辛庚': '天狱自刑（《开悟之门》主，引擎沿用）＝白虎出力（《神奇之门》别名）',
     '辛癸': '两书一致：天牢华盖（《开悟之门》别名虎投地网）',
     '庚壬': '两书一致：小格（别名上格、移荡格）',
     '庚癸': '两书一致：大格（行人章误作“移荡格”系笔误）',
@@ -657,7 +659,11 @@ def analyze(r):
             if _WX_KE[DOOR_WX[door]] == GONG_WX[n]:
                 tag['men_po'] = f'{door}门（{DOOR_WX[door]}）克{n}宫（{GONG_WX[n]}），门迫'
         if h and h in GAN_MU and GAN_MU[h] == n:
-            tag['ru_mu'] = f'{h}入墓于{n}宫'
+            ws = _gan_wang_shuai(h, ZHI.index(month_zhi))
+            if ws == '休囚':
+                tag['ru_mu'] = f'{h}入墓于{n}宫（月令休囚，真墓）'
+            else:
+                tag['ru_ku'] = f'{h}入库于{n}宫（月令旺相，暂困可冲）'
         if h and h in JI_XING and JI_XING[h] == n:
             tag['ji_xing'] = f'{h}落{n}宫击刑'
         if n in hour_kong:
@@ -1130,7 +1136,11 @@ def _yingqi_hints(r, a, zhu_states):
         if g in hour_kong or g in day_kong:
             hints.append(f'用神{s["yongshen"]}落{g}宫逢空亡，以出空（空亡地支到日/月）或冲空为应期')
         if s['heaven_stem'] and GAN_MU.get(s['heaven_stem']) == g:
-            hints.append(f'用神{s["yongshen"]}天盘干{s["heaven_stem"]}入墓于{g}宫，以冲墓之日为应期')
+            ws = _gan_wang_shuai(s['heaven_stem'], ZHI.index(a['month_zhi']))
+            if ws == '休囚':
+                hints.append(f'用神{s["yongshen"]}天盘干{s["heaven_stem"]}入墓于{g}宫，以冲墓之日为应期')
+            else:
+                hints.append(f'用神{s["yongshen"]}天盘干{s["heaven_stem"]}入库于{g}宫，以冲库之日为应期')
         if s['tags'].get('men_po'):
             hints.append(f'用神{s["yongshen"]}落{g}宫门迫，以制解、得生扶之时为应期')
         if g in _nei_palaces(r['dun']):
@@ -1176,6 +1186,21 @@ def _star_wang_fei(star_wx, gong_wx):
     if _WX_KE[gong_wx] == star_wx:      # 宫克星（克我）= 囚
         return '囚'
     return '平'
+
+
+def _gan_wang_shuai(gan, zhi_idx):
+    """天干 gan 在月令地支（索引 zhi_idx）的旺衰（阳顺阴逆十二长生）：
+    长生~帝旺(0-4)=旺相，衰~绝(5-9)=休囚，胎养(10-11)=中平。
+    用于区分「入墓/入库」：休囚落墓宫为真入墓，旺相落墓宫为入库（暂困可冲）。"""
+    if gan not in GAN_CHANGSHENG:
+        return None
+    start = GAN_CHANGSHENG[gan]
+    pos = (zhi_idx - start) % 12 if gan in GAN_YANG else (start - zhi_idx) % 12
+    if pos <= 4:
+        return '旺相'
+    if pos <= 9:
+        return '休囚'
+    return '中平'
 
 
 def _deji(r, a, ys):
@@ -1321,10 +1346,7 @@ ZHUANXIANG_RULES = {
         (('wai', '时干'), '平', '失物落外盘，丢在远处'),
     ],
     '天气': [
-        (('wang', '天英'), '晴', '天英旺相主晴、天晴炎热'),
-        (('wang', '天柱'), '雨', '天柱旺相主雨'),
-        (('wang', '天蓬'), '雨', '天蓬旺相主雨'),
-        (('wang', '天辅'), '风', '天辅旺相主风'),
+        # 天气五分法（占雨/雪/雷/风/河水）已迁移至 _weather_duanfa，此处不再用通用规则
     ],
     '竞技': [
         (('rel', '地盘时干', '时干', '克'), '吉', '主队（地盘时干）克客队（时干），主队胜'),
@@ -1526,7 +1548,10 @@ def _eval_cond(r, a, cond):
         idx = {p['number']: p for p in r['palaces']}
         p = idx.get(g)
         h = (p['heaven_stem'] or '')[0] if p and p['heaven_stem'] else None
-        return h is not None and GAN_MU.get(h) == g
+        if h is None or GAN_MU.get(h) != g:
+            return False
+        # 区分入墓/入库：月令休囚才为真入墓，旺相为入库（暂困，不按墓断）
+        return _gan_wang_shuai(h, ZHI.index(a['month_zhi'])) == '休囚'
     if t == 'nei':
         return _ys_gong(r, cond[1]) in _nei_palaces(r['dun'])
     if t == 'wai':
@@ -1569,6 +1594,114 @@ def _cond_weight(cond):
     return 1
 
 
+def _weather_duanfa(r, a):
+    """天气五分法（张志春《神奇之门》天气章）：占雨（天柱=雨师/天蓬=水神）、
+    占雪（天心/天柱）、占雷（天冲/伤门）、占风（天辅）、占河水（天蓬/休门）。
+    返回与通用规则同构的 conclusions 列表。"""
+    idx = {p['number']: p for p in r['palaces']}
+    res = []
+
+    def add(jx, say, hit, weight):
+        res.append({'jx': jx, 'say': say, 'hit': hit, 'weight': weight})
+
+    def gong(ys):
+        return _ys_gong(r, ys)
+
+    def tian(g):
+        p = idx.get(g) if g is not None else None
+        return (p['heaven_stem'] or '')[0] if p and p['heaven_stem'] else None
+
+    def di(g):
+        p = idx.get(g) if g is not None else None
+        return (p['earth_stem'] or '')[0] if p and p['earth_stem'] else None
+
+    def men(g):
+        p = idx.get(g) if g is not None else None
+        return p['door'] if p else None
+
+    def shen(g):
+        p = idx.get(g) if g is not None else None
+        return p['deity'] if p else None
+
+    # —— 占雨 ——
+    rain_ok = False
+    for star in ('天柱', '天蓬'):
+        g = gong(star)
+        if g is None:
+            continue
+        tg = tian(g)
+        if tg in ('壬', '癸') and g == 2:
+            add('雨', f'{star}乘{tg}落坤2宫，密云不雨', True, 2)
+        elif tg in ('壬', '癸') and g in (1, 3, 6, 7):
+            rain_ok = True
+            add('雨', f'{star}乘{tg}游{g}宫，主有雨', True, 2)
+            if tg == '壬':
+                add('雨', '临壬，主大雨', True, 1)
+            else:
+                add('雨', '临癸，主小雨', True, 1)
+            if g == 3:
+                add('雨', f'{star}临震3宫，龙登雷门，主雷阵雨', True, 1)
+            if men(g) == '伤':
+                add('雨', f'{star}临伤门乘{tg}，主雷阵雨', True, 1)
+            if shen(g) == '螣蛇':
+                add('雨', f'{star}临螣蛇，主闪电', True, 1)
+    if any('反吟' in z for z in a['zhen']):
+        rain_ok = True
+        add('雨', '大局反吟，主有雨且来得快、停得快', True, 2)
+    if not rain_ok:
+        add('雨', '天柱、天蓬均不乘壬癸，主无雨', True, 2)
+
+    # —— 占雪 ——
+    snow_ok = False
+    for star in ('天心', '天柱'):
+        g = gong(star)
+        if g is None:
+            continue
+        tg = tian(g)
+        if tg in ('壬', '癸') and g in (6, 7):
+            snow_ok = True
+            add('雪', f'{star}乘{tg}游{g}宫（乾兑），主雪（夏季则主雨）', True, 2)
+    if not snow_ok:
+        add('雪', '天心、天柱不乘壬癸游乾兑，主无雪', True, 2)
+
+    # —— 占雷 ——
+    if r['fu_star'] == '天冲':
+        sg = gong('伤')
+        if sg in (4, 6) or (sg is not None and shen(sg) == '螣蛇'):
+            add('雷', '天冲为值符，伤门落乾/巽或临螣蛇，主雷', True, 2)
+        else:
+            add('雷', '天冲为值符，但伤门不落乾巽、不临螣蛇，雷不明显', True, 1)
+
+    # —— 占风 ——
+    gf = gong('天辅')
+    if gf is not None:
+        direction = GUA_XIANG[gf]['direction']
+        add('风', f'天辅落{gf}宫，主{direction}风', True, 2)
+        tg, dg = tian(gf), di(gf)
+        if tg == '辛' and dg == '乙':
+            add('风', '天辅临辛+乙（虎猖狂），主大风', True, 1)
+        if tg == '丙' and dg == '戊':
+            add('风', '天辅临丙+戊（鸟跌穴），主无风', True, 1)
+        if shen(gf) in ('螣蛇', '玄武'):
+            add('风', '天辅乘螣蛇/玄武，风力时大时小', True, 1)
+
+    # —— 占河水 ——
+    for ys in ('天蓬', '休门'):
+        g = gong(ys)
+        if g is None:
+            continue
+        tg, dg = tian(g), di(g)
+        if tg == '庚' or dg == '庚':
+            if (tg in ('壬', '癸') or dg in ('壬', '癸')) and shen(g) == '螣蛇':
+                add('河水', f'{ys}临庚格带壬癸乘螣蛇，主大洪水将至', True, 2)
+            elif g in (2, 5, 8):
+                add('河水', f'{ys}临庚格但落2/5/8宫，洪水立消或不涨', True, 1)
+            else:
+                add('河水', f'{ys}临庚格，河水发涨但不至于决堤', True, 2)
+
+    return res
+
+
 def _zhuanxiang_duanfa(d):
     """专项断法：按事项类别套用张志春分类断法规则，产出结构化结论"""
     r, a = d['r'], d['a']
@@ -1579,13 +1712,16 @@ def _zhuanxiang_duanfa(d):
         subtype = _qiucai_subtype(d['question'])
         if subtype:
             rules += QIUCai_SUB_RULES.get(subtype, [])
-    conclusions = []
-    for cond, jx, say in rules:
-        try:
-            hit = _eval_cond(r, a, cond)
-        except Exception:
-            hit = False
-        conclusions.append({'jx': jx, 'say': say, 'hit': hit, 'weight': _cond_weight(cond)})
+    if cat == '天气':
+        conclusions = _weather_duanfa(r, a)
+    else:
+        conclusions = []
+        for cond, jx, say in rules:
+            try:
+                hit = _eval_cond(r, a, cond)
+            except Exception:
+                hit = False
+            conclusions.append({'jx': jx, 'say': say, 'hit': hit, 'weight': _cond_weight(cond)})
 
     # 按权重拆分：决定性(weight>=2) 与 程度参考(weight==1)，避免「破财」与「财星旺相」并列矛盾
     hit = [c for c in conclusions if c['hit']]

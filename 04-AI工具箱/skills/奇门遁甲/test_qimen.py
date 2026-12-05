@@ -207,7 +207,7 @@ print("H. 原书核对修正")
 check("H1 庚壬克应=小格", qp.GAN_KE_YING['庚壬'], '小格，远走迷失道路，男女音信皆阻')
 check("H2 癸丙克应=华盖悖格", qp.GAN_KE_YING['癸丙'], '华盖悖格，贵贱逢之皆不利')
 check("H3 壬乙克应=男子嗟呀", qp.GAN_KE_YING['壬乙'], '小蛇得势，女子温柔，男子嗟呀，占孕生子')
-check("H4 庚戊克应=天乙伏宫", qp.GAN_KE_YING['庚戊'], '天乙伏宫，谋为百事皆凶')
+check("H4 庚戊克应=值符伏宫", qp.GAN_KE_YING['庚戊'], '值符伏宫，谋为百事皆凶')
 check("H5 乙丙克应含夫妻离别", qp.GAN_KE_YING['乙丙'], '奇仪顺遂，吉星迁官进职，遇凶星夫妻离别')
 check("H6 寻人问子→时干", qp._xunren_yongshen('我儿子走失了'), '时干')
 check("H7 寻人问长辈→年干", qp._xunren_yongshen('我父亲走失了'), '年干')
@@ -225,6 +225,30 @@ check("I2 天蓬(水)落震3(木)=旺", qp._star_wang_fei('水', '木'), '旺')
 check("I3 天蓬(水)落离9(火)=休", qp._star_wang_fei('水', '火'), '休')
 check("I4 天蓬(水)落乾6(金)=废", qp._star_wang_fei('水', '金'), '废')
 check("I5 天蓬(水)落坤2(土)=囚", qp._star_wang_fei('水', '土'), '囚')
+
+# ---------- J. 术语后期主名 + 入墓/入库 ----------
+print("J. 术语后期主名 + 入墓/入库")
+check("J1 庚戊=值符伏宫", qp.GAN_KE_YING['庚戊'], '值符伏宫，谋为百事皆凶')
+check("J2 辛庚=天狱自刑", qp.GAN_KE_YING['辛庚'].startswith('天狱自刑'), True)
+check("J3 壬壬=天狱自刑", qp.GAN_KE_YING['壬壬'].startswith('天狱自刑'), True)
+check("J4 乙奇入墓=6宫(戌墓)", qp.GAN_MU['乙'], 6)
+check("J5 乙(阴木)月令卯=旺相", qp._gan_wang_shuai('乙', 3), '旺相')
+check("J6 乙(阴木)月令酉=休囚", qp._gan_wang_shuai('乙', 9), '休囚')
+check("J7 甲(阳木)月令午=休囚", qp._gan_wang_shuai('甲', 6), '休囚')
+check("J8 庚(阳金)月令巳=旺相", qp._gan_wang_shuai('庚', 5), '旺相')
+
+# ---------- K. 天气五分法 ----------
+print("K. 天气五分法")
+# 书《神奇之门》例4：2004-06-07 午时，天柱值符乘壬落坎1宫，主大雨、雷阵雨
+r = qp.paipan(2004, 6, 7, 12)
+w = qp._weather_duanfa(r, qp.analyze(r))
+yu = [x['say'] for x in w if x['hit'] and x['jx'] == '雨']
+check("K1 天柱乘壬游1宫主有雨", any('主有雨' in s for s in yu), True)
+check("K2 临壬主大雨", any('主大雨' in s for s in yu), True)
+check("K3 临伤门主雷阵雨", any('雷阵雨' in s for s in yu), True)
+dw = qp.duangua(2004, 6, 7, 12, '天气')
+cats = {c['jx'] for c in dw['zhuanxiang']['conclusions']}
+check("K4 天气含雨雪风类结论", {'雨', '雪', '风'} <= cats, True)
 
 # ---------- 汇总 ----------
 print()
