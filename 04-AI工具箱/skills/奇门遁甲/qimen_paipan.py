@@ -338,6 +338,7 @@ def paipan(year, month, day, hour, minute=0, second=0, day_boundary='zi_start', 
         'method': {'chaibu': '拆补', 'zhirun': '置闰'}[method],
         'xun_dun': dun_gan,
         'fu_star': fu_star, 'fu_door': fu_door, 'fu_gong': fu_gong,
+        'fu_gong_actual': shigan_gong, 'fu_door_actual_gong': target,
         'palaces': palaces,
     }
 
@@ -348,7 +349,8 @@ def _render_text(r):
     lines.append(f"四柱：{r['four_pillars']['year']}年 {r['four_pillars']['month']}月 "
                  f"{r['four_pillars']['day']}日 {r['four_pillars']['hour']}时")
     lines.append(f"定局：{r['dun']}遁 {r['ju']}局（{r['yuan']}元，{r['jieqi']}，{r['method']}法）")
-    lines.append(f"值符 {r['fu_star']} · 值使 {r['fu_door']} · 落宫 {r['fu_gong']}")
+    lines.append(f"值符 {r['fu_star']} 落{r['fu_gong_actual']}宫（本宫{r['fu_gong']}） · "
+                 f"值使 {r['fu_door']} 落{r['fu_door_actual_gong']}宫")
     lines.append("-" * 40)
     for p in r['palaces']:
         lines.append(f"宫{p['number']} 地={p['earth_stem']} 天={p['heaven_stem']} "
@@ -563,7 +565,10 @@ def analyze(r):
     hour_kong = _xun_kong_gong(hour_g, hour_z)
 
     fu_star, fu_door, fu_gong = r['fu_star'], r['fu_door'], r['fu_gong']
+    fu_actual = r['fu_gong_actual']          # 值符实际落宫（时干宫）
+    fu_door_actual = r['fu_door_actual_gong']  # 值使实际落宫
     star_home = next(g for g, s in STAR_PALACE.items() if s == fu_star)
+    star_home = 2 if star_home == 5 else star_home  # 天禽寄坤二
     door_home = next(g for g, d in DOOR_PALACE.items() if d == fu_door)
 
     center = next(p['earth_stem'] for p in r['palaces'] if p['number'] == 5)
@@ -602,13 +607,13 @@ def analyze(r):
         palaces.append({'number': n, 'tags': tag})
 
     zhen = []
-    if fu_gong == star_home:
+    if fu_actual == star_home:
         zhen.append('星伏吟')
-    if fu_gong == door_home:
-        zhen.append('门伏吟')
-    if fu_gong == OPPOSITE[star_home]:
+    if fu_actual == OPPOSITE[star_home]:
         zhen.append('星反吟')
-    if fu_gong == OPPOSITE[door_home]:
+    if fu_door_actual == door_home:
+        zhen.append('门伏吟')
+    if fu_door_actual == OPPOSITE[door_home]:
         zhen.append('门反吟')
 
     fs_wx, fd_wx = STAR_WX[fu_star], DOOR_WX[fu_door]
@@ -712,8 +717,8 @@ def _special_patterns(r):
             add('神假', '吉', n, '伤门合丁己癸乘九地，宜索债、交易')
         if door == '死' and h in ('丁', '己', '癸') and deity == '九地':
             add('鬼假', '吉', n, '死门合丁己癸乘九地，宜超度、破土')
-        # 欢怡：三奇临六甲值符之宫
-        if san_ji and n == r['fu_gong']:
+        # 欢怡：三奇临六甲值符之宫（值符实际落宫）
+        if san_ji and n == r['fu_gong_actual']:
             add('欢怡', '吉', n, '三奇临值符宫，谋为有利')
         # 奇仪相合
         he = {'乙': '庚', '庚': '乙', '丙': '辛', '辛': '丙', '丁': '壬', '壬': '丁',
@@ -1040,7 +1045,8 @@ def _render_duangua(d):
     lines.append(f"公历：{d['time']}")
     lines.append(f"四柱：{fp['year']}年 {fp['month']}月 {fp['day']}日 {fp['hour']}时")
     lines.append(f"定局：{r['dun']}遁 {r['ju']}局（{r['yuan']}元，{r['jieqi']}）")
-    lines.append(f"值符 {r['fu_star']} · 值使 {r['fu_door']} · 落宫 {r['fu_gong']}")
+    lines.append(f"值符 {r['fu_star']} 落{r['fu_gong_actual']}宫（本宫{r['fu_gong']}） · "
+                 f"值使 {r['fu_door']} 落{r['fu_door_actual_gong']}宫")
     lines.append('')
     lines.append('【九宫盘】')
     for p in r['palaces']:
