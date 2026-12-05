@@ -1624,6 +1624,8 @@ def _weather_duanfa(r, a):
         return p['deity'] if p else None
 
     # —— 占雨 ——
+    # 冬季（亥子丑月）雪、其余季节雨——用于切分天柱在乾兑（6/7宫）的雨雪重叠
+    winter = ZHI.index(a['month_zhi']) in (10, 0, 1)
     rain_ok = False
     for star in ('天柱', '天蓬'):
         g = gong(star)
@@ -1633,6 +1635,8 @@ def _weather_duanfa(r, a):
         if tg in ('壬', '癸') and g == 2:
             add('雨', f'{star}乘{tg}落坤2宫，密云不雨', True, 2)
         elif tg in ('壬', '癸') and g in (1, 3, 6, 7):
+            if star == '天柱' and g in (6, 7) and winter:
+                continue  # 天柱乘壬癸落乾兑，冬季归雪（见占雪）
             rain_ok = True
             add('雨', f'{star}乘{tg}游{g}宫，主有雨', True, 2)
             if tg == '壬':
@@ -1659,8 +1663,10 @@ def _weather_duanfa(r, a):
             continue
         tg = tian(g)
         if tg in ('壬', '癸') and g in (6, 7):
+            if star == '天柱' and not winter:
+                continue  # 天柱乘壬癸落乾兑，非冬季归雨（见占雨）
             snow_ok = True
-            add('雪', f'{star}乘{tg}游{g}宫（乾兑），主雪（夏季则主雨）', True, 2)
+            add('雪', f'{star}乘{tg}游{g}宫（乾兑），主雪', True, 2)
     if not snow_ok:
         add('雪', '天心、天柱不乘壬癸游乾兑，主无雪', True, 2)
 
