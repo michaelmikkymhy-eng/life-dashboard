@@ -111,7 +111,7 @@ a = qp.analyze(qp.paipan(1996, 11, 4, 8))
 pats = {pt['name']: pt['gong'] for pt in a['patterns']}
 check("D1 刑格在1宫", pats.get('刑格'), 1)
 g1 = next(p for p in a['palaces'] if p['number'] == 1)
-check("D2 庚己克应", g1['tags']['ke_ying'], "庚己：官府刑格，官司是非，因官讼判刑")
+check("D2 庚己克应", g1['tags']['ke_ying'], "庚己：刑格，官司被重刑")
 
 # 案例B断语断言（2001-09-01 置闰盘，11 条断语曾全部自洽）
 r = qp.paipan(2001, 9, 1, 18, method='zhirun')
@@ -201,6 +201,22 @@ check("G21 出行方向入info", any('南' in i for i in d_trip['zhuanxiang']['i
 dt = qp.duangua(2024, 5, 18, 17, '怀孕生产')
 check("G22 胎产母胎比和", any('母胎比和' in c['say'] for c in dt['zhuanxiang']['primary']), True)
 check("G23 驿马(午日->申2宫)", qp._yima_gong(qp.paipan(2024, 5, 18, 17)), 2)
+
+# ---------- H. 原书核对修正 ----------
+print("H. 原书核对修正")
+check("H1 庚壬克应=小格", qp.GAN_KE_YING['庚壬'], '小格，远走迷失道路，男女音信皆阻')
+check("H2 癸丙克应=华盖悖格", qp.GAN_KE_YING['癸丙'], '华盖悖格，贵贱逢之皆不利')
+check("H3 壬乙克应=男子嗟呀", qp.GAN_KE_YING['壬乙'], '小蛇得势，女子温柔，男子嗟呀，占孕生子')
+check("H4 庚戊克应=天乙伏宫", qp.GAN_KE_YING['庚戊'], '天乙伏宫，谋为百事皆凶')
+check("H5 乙丙克应含夫妻离别", qp.GAN_KE_YING['乙丙'], '奇仪顺遂，吉星迁官进职，遇凶星夫妻离别')
+check("H6 寻人问子→时干", qp._xunren_yongshen('我儿子走失了'), '时干')
+check("H7 寻人问长辈→年干", qp._xunren_yongshen('我父亲走失了'), '年干')
+check("H8 寻人问同辈→月干", qp._xunren_yongshen('我弟弟走失了'), '月干')
+check("H9 寻人主用神=行人", qp.duangua(2024, 12, 26, 3, '父亲走失了')['zhu_yongshen'], ['行人'])
+# 婚姻插足者（原书婚姻例2：2001-04-06 申时 阳遁1局，乙地盘临丙）
+dm = qp.duangua(2001, 4, 6, 16, '婚姻')
+hits = {c['say'] for c in dm['zhuanxiang']['conclusions'] if c['hit']}
+check("H10 乙地盘临丙插足", any('地盘临丙' in s for s in hits), True)
 
 # ---------- 汇总 ----------
 print()
