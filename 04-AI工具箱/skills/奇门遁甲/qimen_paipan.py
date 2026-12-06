@@ -99,6 +99,40 @@ def four_pillars(year, month, day, hour, minute=0, second=0, day_boundary='zi_st
     return (yg, yz), (yue_gan, yue_zhi), (dg, dz), (hour_gan, hour_zhi)
 
 
+# ---------- 建除十二星（张志春《奇门与择吉》：择吉黄黑道参照因素） ----------
+JIANCHU_NAMES = ['建', '除', '满', '平', '定', '执', '破', '危', '成', '收', '开', '闭']
+JIANCHU_DAO = {1, 4, 5, 7, 8, 10}   # 除、危、定、执、成、开 = 黄道；建满平收闭破 = 黑道
+JIANCHU_YI = {
+    '建': '宜出行', '除': '宜疗病', '满': '宜修仓', '平': '诸事平常',
+    '定': '宜冠带', '执': '宜捕捉', '破': '宜拆除疗病，忌喜庆', '危': '宜安床',
+    '成': '宜开张成事', '收': '宜嫁娶收纳', '开': '宜开张动工', '闭': '宜安葬',
+}
+
+
+def _jie_month_zhi_by_date(year, month, day):
+    """建除用月建支：以交节「日期」整天为界（张志春《奇门与择吉》口径：
+    交节日整天算新月建——2004-05-05 立夏日整天按巳月，5 月 5 日甲申为平日）。"""
+    import datetime
+    cur = datetime.date(year, month, day)
+    zhi = JIE_TO_ZHI[3]   # 默认立春后寅月
+    for ts, idx in _jieqi_list(year):
+        if idx in JIE_TO_ZHI and datetime.date(ts[0], ts[1], ts[2]) <= cur:
+            zhi = JIE_TO_ZHI[idx]
+    return zhi
+
+
+def jianchu(year, month, day, fp):
+    """建除十二星：月建支（交节日整天为界）与日支推黄黑道日。
+    歌诀：建满平收黑，除危定执黄，成开皆可用，闭破不吉祥。
+    返回 (星名, 道名)。fp 为 four_pillars 返回的干支字符串 dict（取日支）。"""
+    if not fp:
+        return None, None
+    mz = _jie_month_zhi_by_date(year, month, day)
+    dz = ZHI.index(fp['day'][1])
+    name = JIANCHU_NAMES[(dz - mz) % 12]
+    return name, '黄道' if (dz - mz) % 12 in JIANCHU_DAO else '黑道'
+
+
 def _jieqi_list(year):
     """返回 [(timestamp_tuple, jqIndex)] 排序，覆盖 year-1~year+1 三年节气。
 
@@ -1202,6 +1236,7 @@ def duangua(year, month, day, hour, question, minute=0, second=0,
     if _dg is not None:
         r['direction_gong'] = _dg
     a = analyze(r)
+    r['jianchu'] = jianchu(year, month, day, r['four_pillars'])
     if category == '寻人':
         r['xunren_ys'] = _xunren_yongshen(question)
     if nianming is not None and category in ('工作', '考试', '婚姻', '寻人', '诉讼', '择吉'):
@@ -1768,6 +1803,8 @@ ZHUANXIANG_RULES = {
         (('chong', '时干', '日干'), '凶', '时干冲克日干，此日此时不利用事'),
         (('chong', '日干', '年干'), '凶', '日干冲太岁（年干），此日大凶不能用'),
         (('chong', '年命', '年干'), '凶', '当事人年命冲太岁，此日大凶不能用（高级班笔记例二十二）'),
+        (('kong', '日干'), '凶', '日干落宫空亡，不利用事；若落宫旺相（假空）尚可用，休囚（真空）大凶'),
+        (('kong', '时干'), '凶', '时干落宫空亡，用事不成；若落宫旺相（假空）尚可用，休囚（真空）大凶'),
         (('shen', '日干', '白虎'), '凶', '白虎乘日干，用事伤人'),
         (('shen', '日干', '腾蛇'), '凶', '腾蛇乘日干，用事生怪异虚惊'),
         (('shen', '日干', '玄武'), '凶', '玄武乘日干，用事有暗昧损耗'),
@@ -2234,6 +2271,10 @@ def _zhuanxiang_duanfa(d):
     info.append('取用神：' + ZHUANXIANG_YONGSHEN.get(cat, '日干为主、值符为辅'))
     if subtype:
         info.append(f'求财细分：{subtype}（按张志春{subtype}断法）')
+    if cat == '择吉':
+        jc, dao = r.get('jianchu', (None, None))
+        if jc:
+            info.append(f'建除十二星：该日为{jc}日（{dao}），宜忌：{JIANCHU_YI[jc]}——仅作参照，主要看奇门局（《奇门与择吉》）')
     if cat == '疾病':
         g = _ys_gong(r, '天芮')
         if g is not None:
