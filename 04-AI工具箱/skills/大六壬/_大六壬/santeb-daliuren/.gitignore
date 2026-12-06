@@ -1,0 +1,17 @@
+# 运行产物：每次跑脚本都会重写，不入库
+test_result.txt
+tools/calibrate_out.txt
+tools/sensitivity_out.txt
+
+# 本地私有数据：课例库、兑换码明文、码表、收款码原图，绝不入库
+cases/
+
+# 本地书稿材料（指南卷三对账等，不进公开仓库）
+references/
+
+# 本地调试产物（避免 git add -A 误带）
+.playwright-cli/
+_*.js
+_*.png
+_t_out.txt
+run.log
