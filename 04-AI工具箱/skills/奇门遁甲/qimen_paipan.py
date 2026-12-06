@@ -246,7 +246,11 @@ def _fu_gong(earth, dun_gan):
     raise ValueError('遁干不在地盘')
 
 
-def paipan(year, month, day, hour, minute=0, second=0, day_boundary='zi_start', method='chaibu'):
+def paipan(year, month, day, hour, minute=0, second=0, day_boundary='zi_start',
+           method='chaibu', ji5='kun2'):
+    """ji5：中五寄宫规则。'kun2'=一律寄坤二（一般事务，默认）；
+    'shenbian'=终身局变神（张志春《奇门与四柱》：测终身命运阳遁寄艮八宫、天禽随天任用生门，
+    阴遁仍寄坤二、天禽随天芮共用死门）。"""
     (yg, yz), (mg, mz), (dg, dz), (hg, hz) = four_pillars(year, month, day, hour, minute, second, day_boundary)
 
     # 1. 定局（拆补法默认，可选置闰法）
@@ -263,23 +267,24 @@ def paipan(year, month, day, hour, minute=0, second=0, day_boundary='zi_start', 
     # 2. 地盘
     earth = _earth_stems(dun, ju)
 
-    # 3. 旬首遁干、值符值使（中五寄坤二）
+    # 3. 旬首遁干、值符值使（中五寄宫：默认坤二；终身局阳遁寄艮八）
+    ji = 8 if (ji5 == 'shenbian' and dun == 1) else 2
     xun_dz = (hz - hg) % 12          # 旬首地支
     dun_gan = XUN_DUN[xun_dz]        # 遁干
     fu_gong_raw = _fu_gong(earth, dun_gan)
     fu_star_raw = STAR_PALACE[fu_gong_raw]
     fu_door_raw = DOOR_PALACE.get(fu_gong_raw)
-    if fu_gong_raw == 5:             # 中五寄坤二：天禽随天芮、死门
-        fu_star, fu_door, fu_gong = '天禽', '死', 2
+    if fu_gong_raw == 5:             # 中五：天禽随天任用生门（寄艮八）或随天芮用死门（寄坤二）
+        fu_star, fu_door, fu_gong = '天禽', ('生' if ji == 8 else '死'), ji
     else:
         fu_star, fu_door, fu_gong = fu_star_raw, fu_door_raw, fu_gong_raw
 
-    # 4. 时干宫（甲还原遁干，中五寄坤二）
+    # 4. 时干宫（甲还原遁干，中五寄宫）
     shigan = GAN[hg]
     if shigan == '甲':
         shigan = dun_gan
     shigan_gong_raw = _fu_gong(earth, shigan)
-    shigan_gong = 2 if shigan_gong_raw == 5 else shigan_gong_raw
+    shigan_gong = ji if shigan_gong_raw == 5 else shigan_gong_raw
 
     order = SHUN if dun == 1 else NI   # 空间序（天盘转动用）
     shigan_pos = order.index(shigan_gong)
@@ -292,19 +297,19 @@ def paipan(year, month, day, hour, minute=0, second=0, day_boundary='zi_start', 
         src_pos = (pos - offset) % 8
         star[gong] = STAR_PALACE[order[src_pos]]
 
-    # 6. 天盘干（九干转盘，中五壬寄坤二随坤二宫）
+    # 6. 天盘干（九干转盘，中五干寄寄宫随宫）
     heaven = {}
     center_stem = earth[5]
     for pos, gong in enumerate(order):
         src_pos = (pos - offset) % 8
         heaven[gong] = earth[order[src_pos]]
-    kun_target = order[(order.index(2) + offset) % 8]
-    heaven[kun_target] = heaven.get(kun_target, '') + center_stem
+    ji_target = order[(order.index(ji) + offset) % 8]
+    heaven[ji_target] = heaven.get(ji_target, '') + center_stem
 
     # 7. 八门：值使门数步用洛书序，整体旋转用空间序（宫映射）
     luoshu = [1, 2, 3, 4, 5, 6, 7, 8, 9] if dun == 1 else [1, 9, 8, 7, 6, 5, 4, 3, 2]
     target = luoshu[(luoshu.index(fu_gong_raw) + hg) % 9]
-    target = 2 if target == 5 else target
+    target = ji if target == 5 else target
     door_offset = order.index(target) - order.index(fu_gong)
     door = {}
     for pos, gong in enumerate(order):
@@ -338,6 +343,7 @@ def paipan(year, month, day, hour, minute=0, second=0, day_boundary='zi_start', 
         'jieqi': JQ_NAME[jq],
         'method': {'chaibu': '拆补', 'zhirun': '置闰'}[method],
         'xun_dun': dun_gan,
+        'ji5_gong': ji,
         'fu_star': fu_star, 'fu_door': fu_door, 'fu_gong': fu_gong,
         'fu_gong_actual': shigan_gong, 'fu_door_actual_gong': target,
         'palaces': palaces,
@@ -376,6 +382,9 @@ OPPOSITE = {1: 9, 9: 1, 2: 8, 8: 2, 3: 7, 7: 3, 4: 6, 6: 4, 5: 5}
 GAN_MU = {'乙': 6, '丙': 6, '丁': 8, '戊': 6, '己': 8, '庚': 8, '辛': 4, '壬': 4, '癸': 2}
 # 天干十二长生起始（长生地支索引；阳干顺行、阴干逆行，土随火：戊同丙、己同丁）
 GAN_CHANGSHENG = {'甲': 11, '乙': 6, '丙': 2, '丁': 9, '戊': 2, '己': 9, '庚': 5, '辛': 0, '壬': 8, '癸': 3}
+# 宫支本气（四正宫取本支，四维宫取长生位支寅申巳亥：巽巳/坤申/乾亥/艮寅）
+# 用于天干落宫十二长生（张志春：丁落7宫为长生、乙落4宫为沐浴）
+GONG_ZHI = {1: '子', 2: '申', 3: '卯', 4: '巳', 6: '亥', 7: '酉', 8: '寅', 9: '午'}
 # 六仪击刑（天盘六仪落宫，宫支与旬首地支相刑）
 JI_XING = {'戊': 3, '己': 2, '庚': 8, '辛': 9, '壬': 4, '癸': 4}
 
@@ -652,7 +661,7 @@ def analyze(r):
     fu_actual = r['fu_gong_actual']          # 值符实际落宫（时干宫）
     fu_door_actual = r['fu_door_actual_gong']  # 值使实际落宫
     star_home = next(g for g, s in STAR_PALACE.items() if s == fu_star)
-    star_home = 2 if star_home == 5 else star_home  # 天禽寄坤二
+    star_home = r.get('ji5_gong', 2) if star_home == 5 else star_home  # 天禽寄寄宫（默认坤二）
     door_home = next(g for g, d in DOOR_PALACE.items() if d == fu_door)
 
     center = next(p['earth_stem'] for p in r['palaces'] if p['number'] == 5)
@@ -1093,6 +1102,28 @@ def _ys_gong(r, ys):
     return gs[0][0] if gs else None
 
 
+def _ys_gan(r, ys):
+    """用神为天干时取其干名（日干甲还原遁干），非干类用神返回 None。
+    供 wang/shuai 操作符按十二长生断天干旺衰（张志春：日干旺衰用寄生十二宫）。"""
+    fp = r['four_pillars']
+    if ys == '日干':
+        dg = fp['day'][0]
+        if dg == '甲':
+            dg = XUN_DUN[ZHI.index(fp['day'][1])]   # 六甲日：日干甲遁于旬首遁干
+        return dg
+    if ys == '年干':
+        return fp['year'][0]
+    if ys == '月干':
+        return fp['month'][0]
+    if ys == '时干':
+        return fp['hour'][0]
+    if ys == '年命':
+        return r.get('nianming_gan')
+    if ys in GAN:
+        return ys
+    return None
+
+
 def _gong_rel(g1, g2):
     """g1 对 g2 的五行关系：生/克/比和/被生/被克"""
     if g1 is None or g2 is None or g1 not in GONG_WX or g2 not in GONG_WX:
@@ -1151,7 +1182,10 @@ def duangua(year, month, day, hour, question, minute=0, second=0,
 
     nianming：求测人出生年（公历），用于「年命」用神；缺省则用日干近似本命。
     """
-    r = paipan(year, month, day, hour, minute, second, day_boundary, method)
+    category, zhu, fu = match_yongshen(question)
+    # 人生（终身）预测：中五变神寄宫（阳遁寄艮八、阴遁寄坤二；《奇门与四柱》）
+    r = paipan(year, month, day, hour, minute, second, day_boundary, method,
+               ji5='shenbian' if category == '人生' else 'kun2')
     # 年命：出生年年干（以立春为界），存入 r 供 _find_gong 取「年命」用神
     if nianming is not None:
         r['nianming_gan'] = GAN[(nianming - 4) % 10]
@@ -1161,7 +1195,6 @@ def duangua(year, month, day, hour, question, minute=0, second=0,
     if _dg is not None:
         r['direction_gong'] = _dg
     a = analyze(r)
-    category, zhu, fu = match_yongshen(question)
     if category == '寻人':
         r['xunren_ys'] = _xunren_yongshen(question)
     if nianming is not None and category in ('工作', '考试', '婚姻', '寻人', '诉讼', '择吉'):
@@ -1347,6 +1380,15 @@ def _gan_wang_shuai(gan, zhi_idx):
     if pos <= 9:
         return '休囚'
     return '中平'
+
+
+def _gan_gong_changsheng(gan, gong):
+    """天干落宫支的十二长生旺衰（张志春《奇门与四柱》：得地利看天盘干落宫生旺死绝，
+    如丁落7宫（酉）为长生、乙落4宫（巳）为沐浴）。"""
+    zhi = GONG_ZHI.get(gong)
+    if zhi is None:
+        return None
+    return _gan_wang_shuai(gan, ZHI.index(zhi))
 
 
 def _deji(r, a, ys):
@@ -1538,6 +1580,10 @@ ZHUANXIANG_RULES = {
     '人生': [
         (('wang', '日干'), '吉', '日干旺相得奇，先天素质好、富且贵'),
         (('shuai', '日干'), '凶', '日干死囚墓绝，贫贱多难'),
+        (('rel', '值符', '日干', '生'), '吉', '值符星（照命之星）生日干，吉星照命（《奇门与四柱》）'),
+        (('rel', '值符', '日干', '克'), '凶', '值符星克日干，凶星压命'),
+        (('rel', '值使', '日干', '生'), '吉', '值使门生日干，吉门照命'),
+        (('rel', '值使', '日干', '克'), '凶', '值使门克日干，凶门压命'),
         (('at', '庚', 6), '凶', '太白（庚）入乾宫，父母早年沦没'),
         (('at', '庚', 2), '凶', '太白（庚）入坤宫，母亲英年早逝（《开悟之门》古文详解）'),
         (('same', '庚', '月干'), '凶', '庚临月干宫位，手足竟是仇敌（兄弟疏远反目）'),
@@ -1978,10 +2024,21 @@ def _eval_cond(r, a, cond):
         inner = _nei_palaces(r['dun'])
         return gx in inner and gy in inner
     if t == 'wang':
-        g = _ys_gong(r, cond[1])
+        x = cond[1]
+        gan = _ys_gan(r, x)
+        if gan:
+            # 天干用神按落宫十二长生（张志春：丁落7宫为长生、乙落4宫为沐浴，得地利看落宫生旺死绝）
+            g = _ys_gong(r, x)
+            return g is not None and _gan_gong_changsheng(gan, g) == '旺相'
+        g = _ys_gong(r, x)
         return g is not None and _wang_state(GONG_WX[g], a['month_wx']) in ('旺', '相')
     if t == 'shuai':
-        g = _ys_gong(r, cond[1])
+        x = cond[1]
+        gan = _ys_gan(r, x)
+        if gan:
+            g = _ys_gong(r, x)
+            return g is not None and _gan_gong_changsheng(gan, g) == '休囚'
+        g = _ys_gong(r, x)
         return g is not None and _wang_state(GONG_WX[g], a['month_wx']) in ('休', '囚', '死')
     if t == 'deji':
         return _deji(r, a, cond[1])
@@ -2213,6 +2270,31 @@ def _zhuanxiang_duanfa(d):
     if cat == '出行' and r.get('direction_gong'):
         g = r['direction_gong']
         info.append(f'所往之方：{GUA_XIANG[g]["direction"]}（{GUA_XIANG[g]["gua"]}）落{g}宫')
+    if cat == '人生':
+        # 大运八宫（《奇门与四柱》：八宫摹拟120岁，一宫15年，自生年支宫顺行，不分男女阴阳遁）
+        idx = {p['number']: p for p in r['palaces']}
+        year_zhi = r['four_pillars']['year'][1]
+        start = ZHI_GONG.get(year_zhi)
+        if start is not None:
+            si = SHUN.index(start)
+            segs = []
+            for k in range(8):
+                g = SHUN[(si + k) % 8]
+                segs.append(f'{GUA_XIANG[g]["gua"]}{g}宫({k * 15 + 1}-{k * 15 + 15}岁,{idx[g]["door"]})')
+            info.append('大运八宫（一宫15年，自生年支宫顺行，以八门为主）：' + ' → '.join(segs))
+        # 事业发展有利方位（开休生三吉门落宫；落空取对冲宫）
+        fangs = []
+        for door_name in ('开', '休', '生'):
+            gd = _ys_gong(r, door_name + '门')
+            if gd is None:
+                continue
+            if gd in set(a['hour_kong_gong']):
+                opp = OPPOSITE.get(gd)
+                fangs.append(f'{door_name}门落{gd}宫逢空，取对冲{GUA_XIANG[opp]["direction"]}方')
+            else:
+                fangs.append(f'{door_name}门落{gd}宫，利{GUA_XIANG[gd]["direction"]}方')
+        if fangs:
+            info.append('事业发展有利方位（开休生三吉门）：' + '；'.join(fangs))
     return {'yongshen_guide': ZHUANXIANG_YONGSHEN.get(cat, ''),
             'conclusions': conclusions, 'primary': primary, 'degree': degree, 'info': info}
 
