@@ -266,6 +266,39 @@ check("L4 广州→哈尔滨=东北", qp.city_to_fangwei('广州', '哈尔滨'),
 check("L5 去「市」后缀容错", qp.city_to_fangwei('杭州市', '北京市'), '北')
 check("L6 未知城市返回None", qp.city_to_fangwei('杭州', '火星城'), None)
 
+# ---------- M. 阴盘奇门 / 刻家奇门（黄金基准：王凤麟 QiMen08 程序黑盒输出） ----------
+print("M. 阴盘/刻家奇门")
+# 阴盘时家：2024-01-15 10:00 阳9局（程序 mode=1）
+r = qp.paipan(2024, 1, 15, 10, method='yinpan')
+check("M1 阴盘定局", (r['dun'], r['ju']), ('阳', 9))
+check("M1 阴盘四柱", four(r), "癸卯 乙丑 戊寅 丁巳")
+check("M1 阴盘值符值使", (r['fu_star'], r['fu_door']), ('天禽', '死'))
+check("M1 阴盘八神", {p['number']: p['deity'] for p in r['palaces'] if p['deity']},
+      {1: '腾蛇', 2: '九地', 3: '六合', 4: '白虎', 6: '值符', 7: '九天', 8: '太阴', 9: '玄武'})
+check("M1 阴盘暗干", {p['number']: p['an_stem'] for p in r['palaces'] if p['an_stem']},
+      {1: '丙', 2: '壬', 3: '己', 4: '乙', 6: '庚癸', 7: '戊', 8: '丁', 9: '辛'})
+# 阴盘阴遁：2024-07-25 10:00 阴1局（程序 mode=1）
+r = qp.paipan(2024, 7, 25, 10, method='yinpan')
+check("M2 阴盘阴遁定局", (r['dun'], r['ju']), ('阴', 1))
+check("M2 阴盘阴遁值符值使", (r['fu_star'], r['fu_door']), ('天英', '景'))
+check("M2 阴盘阴遁八神", {p['number']: p['deity'] for p in r['palaces'] if p['deity']},
+      {1: '九地', 2: '腾蛇', 3: '白虎', 4: '六合', 6: '九天', 7: '值符', 8: '玄武', 9: '太阴'})
+# 刻家：2024-01-15 10:05 阳7局 刻丙午（程序 mode=2）
+r = qp.paipan(2024, 1, 15, 10, 5, method='kejia')
+check("M3 刻家定局", (r['dun'], r['ju']), ('阳', 7))
+check("M3 刻干支", r['four_pillars']['ke'], '丙午')
+check("M3 刻家旬首", r['xun_dun'], '壬')   # 甲辰旬（刻干支定旬首）
+check("M3 刻家值符值使", (r['fu_star'], r['fu_door']), ('天芮', '死'))
+# 刻家分钟级：09:05 刻庚子 阳1局；23:30 刻丁卯 阳9局（23点换日）
+r = qp.paipan(2024, 1, 15, 9, 5, method='kejia')
+check("M4 刻家09:05定局", (r['dun'], r['ju']), ('阳', 1))
+check("M4 刻家09:05刻干支", r['four_pillars']['ke'], '庚子')
+r = qp.paipan(2024, 1, 15, 23, 30, method='kejia')
+check("M5 刻家23:30定局", (r['dun'], r['ju']), ('阳', 9))
+check("M5 刻家23:30刻干支", r['four_pillars']['ke'], '丁卯')
+check("M5 刻家23:30换日", r['four_pillars']['day'], '己卯')
+check("M5 刻家23:30农历", r['lunar'], '12月6日')
+
 # ---------- 汇总 ----------
 print()
 print(f"通过 {PASS}，失败 {FAIL}")

@@ -32,6 +32,13 @@ DOOR_ORDER = ['休', '生', '伤', '杜', '景', '死', '惊', '开']           
 
 # 八神顺序
 SHEN_ORDER = ['值符', '腾蛇', '太阴', '六合', '白虎', '玄武', '九地', '九天']
+# 阴盘奇门阴遁八神顺序（王凤麟阴盘体系，与阳遁不同）
+SHEN_ORDER_YINPAN_YIN = ['值符', '九天', '九地', '玄武', '白虎', '六合', '太阴', '腾蛇']
+
+# 阴盘六壬组件：月将表（王凤麟阴盘程序 QiMen08 的 yuejiang 表）
+# 索引 = 程序节气序（0小寒 1大寒 2立春 … 23冬至），值 = 地支序（子0…亥11）
+YUEJIANG = [10, 11, 11, 0, 0, 1, 1, 2, 2, 3, 3, 4,
+            4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10]
 
 # 三奇六仪（地盘布盘顺序）
 QY = ['戊', '己', '庚', '辛', '壬', '癸', '丁', '丙', '乙']
@@ -62,6 +69,27 @@ JIE_TO_ZHI = {3: 2, 5: 3, 7: 4, 9: 5, 11: 6, 13: 7, 15: 8, 17: 9, 19: 10, 21: 11
 # ---------- 历法层 ----------
 def _gz(o):
     return o.tg, o.dz  # 天干0-9, 地支0-11
+
+
+def lunar_ymd(year, month, day, hour=0, minute=0, day_boundary='zi_start'):
+    """农历月/日（sxtwl）。day_boundary='zi_start' 时 23 点后按次日算农历
+    （与刻家程序 QiMen08 的 23 点换日口径一致）"""
+    import datetime
+    d = datetime.date(year, month, day)
+    if day_boundary == 'zi_start' and hour >= 23:
+        d += datetime.timedelta(days=1)
+    sd = sxtwl.fromSolar(d.year, d.month, d.day)
+    return sd.getLunarMonth(), sd.getLunarDay()
+
+
+def ke_gz(hour, minute, hour_gan):
+    """刻干支（五鼠遁于刻）：一时辰 120 分钟分 12 刻，每刻 10 分钟。
+    奇数小时（上时）刻序 0-5，偶数小时（下时）刻序 6-11。
+    返回 (刻干序, 刻支序, 刻序0-11)。"""
+    ke = minute // 10 + (6 if hour % 2 == 0 else 0)
+    dun = hour_gan if hour_gan <= 4 else hour_gan - 5   # 五鼠遁序（甲己0 乙庚1 …）
+    idx = dun * 12 + ke
+    return idx % 10, idx % 12, ke
 
 
 def four_pillars(year, month, day, hour, minute=0, second=0, day_boundary='zi_start'):
@@ -282,28 +310,52 @@ def _fu_gong(earth, dun_gan):
 
 def paipan(year, month, day, hour, minute=0, second=0, day_boundary='zi_start',
            method='chaibu', ji5='kun2'):
-    """ji5：中五寄宫规则。'kun2'=一律寄坤二（一般事务，默认）；
-    'shenbian'=终身局变神（张志春《奇门与四柱》：测终身命运阳遁寄艮八宫、天禽随天任用生门，
-    阴遁仍寄坤二、天禽随天芮共用死门）。"""
+    """method：'chaibu' 拆补时家（默认）| 'zhirun' 置闰时家 | 'yinpan' 阴盘时家 |
+    'kejia' 阴盘刻家（一时辰12刻、每刻10分钟，刻干支参与定局/旬首/空亡/马星/值符值使）。
+    ji5：中五寄宫规则。'kun2'=一律寄坤二（默认）；'shenbian'=终身局变神（阳遁寄艮八）。
+    阴盘/刻家体系（王凤麟）中五固定寄坤二、天禽随天芮。
+    """
+    is_yinpan = method in ('yinpan', 'kejia')
     (yg, yz), (mg, mz), (dg, dz), (hg, hz) = four_pillars(year, month, day, hour, minute, second, day_boundary)
 
-    # 1. 定局（拆补法默认，可选置闰法）
+    # 刻干支（五鼠遁于刻）：刻家体系替代时干支参与旬首/空亡/马星/值符值使
+    if method == 'kejia':
+        kg, kz, ke_idx = ke_gz(hour, minute, hg)
+        ke_str = f"{GAN[kg]}{ZHI[kz]}"
+    else:
+        kg, kz, ke_idx, ke_str = hg, hz, None, None
+
+    # 1. 定局
     if method == 'chaibu':
         jq = _cur_jieqi(year, month, day, hour, minute, second)
         dun, shang, zhong, xia = JIEQI_JU[jq]
         yuan = _yuan((dg, dz))
         ju = {'上': shang, '中': zhong, '下': xia}[yuan]
+        yuejiang = None
     elif method == 'zhirun':
         dun, ju, yuan, jq = _zhirun_dingju(dg, dz, year, month, day, hour, day_boundary)
+        yuejiang = None
+    elif is_yinpan:
+        # 阴盘定局：年支序+农历月+农历日+时支序 之和 %9 余0取9（刻家再加刻支序）
+        lM, lD = lunar_ymd(year, month, day, hour, minute, day_boundary)
+        jq = _cur_jieqi(year, month, day, hour, minute, second)
+        dun = JIEQI_JU[jq][0]
+        s = (yz + 1) + lM + lD + (hz + 1)
+        if method == 'kejia':
+            s += kz + 1
+        ju = s % 9 or 9
+        yuan = ''
+        # 六壬组件：月将（程序节气序：0小寒…23冬至）
+        yuejiang = YUEJIANG[(jq - 1) % 24]
     else:
-        raise ValueError("method 只支持 'chaibu'（拆补）或 'zhirun'（置闰）")
+        raise ValueError("method 只支持 'chaibu'/'zhirun'/'yinpan'/'kejia'")
 
     # 2. 地盘
     earth = _earth_stems(dun, ju)
 
-    # 3. 旬首遁干、值符值使（中五寄宫：默认坤二；终身局阳遁寄艮八）
-    ji = 8 if (ji5 == 'shenbian' and dun == 1) else 2
-    xun_dz = (hz - hg) % 12          # 旬首地支
+    # 3. 旬首遁干、值符值使（阴盘/刻家固定寄坤二；刻家按刻干支定旬首）
+    ji = 2 if is_yinpan else (8 if (ji5 == 'shenbian' and dun == 1) else 2)
+    xun_dz = (kz - kg) % 12 if method == 'kejia' else (hz - hg) % 12
     dun_gan = XUN_DUN[xun_dz]        # 遁干
     fu_gong_raw = _fu_gong(earth, dun_gan)
     fu_star_raw = STAR_PALACE[fu_gong_raw]
@@ -313,8 +365,8 @@ def paipan(year, month, day, hour, minute=0, second=0, day_boundary='zi_start',
     else:
         fu_star, fu_door, fu_gong = fu_star_raw, fu_door_raw, fu_gong_raw
 
-    # 4. 时干宫（甲还原遁干，中五寄宫）
-    shigan = GAN[hg]
+    # 4. 时干宫（甲还原遁干，中五寄宫；刻家用刻干）
+    shigan = GAN[kg if method == 'kejia' else hg]
     if shigan == '甲':
         shigan = dun_gan
     shigan_gong_raw = _fu_gong(earth, shigan)
@@ -340,9 +392,10 @@ def paipan(year, month, day, hour, minute=0, second=0, day_boundary='zi_start',
     ji_target = order[(order.index(ji) + offset) % 8]
     heaven[ji_target] = heaven.get(ji_target, '') + center_stem
 
-    # 7. 八门：值使门数步用洛书序，整体旋转用空间序（宫映射）
+    # 7. 八门：值使门数步用洛书序（刻家用刻干序），整体旋转用空间序（宫映射）
     luoshu = [1, 2, 3, 4, 5, 6, 7, 8, 9] if dun == 1 else [1, 9, 8, 7, 6, 5, 4, 3, 2]
-    target = luoshu[(luoshu.index(fu_gong_raw) + hg) % 9]
+    step_gan = kg if method == 'kejia' else hg
+    target = luoshu[(luoshu.index(fu_gong_raw) + step_gan) % 9]
     target = ji if target == 5 else target
     door_offset = order.index(target) - order.index(fu_gong)
     door = {}
@@ -350,11 +403,42 @@ def paipan(year, month, day, hour, minute=0, second=0, day_boundary='zi_start',
         src_pos = (pos - door_offset) % 8
         door[gong] = DOOR_PALACE[order[src_pos]]
 
-    # 8. 八神（值符落天盘值符星宫）
+    # 8. 八神（值符落时干宫；阴盘体系阴阳遁均按 SHUN 空间序转，
+    #    阴盘阴遁用专用八神序，其余情况用 SHEN_ORDER）
     deity = {}
-    for j, shen in enumerate(SHEN_ORDER):
-        pos = (shigan_pos + j) % 8
-        deity[order[pos]] = shen
+    if is_yinpan:
+        shen_seq = SHEN_ORDER if dun == 1 else SHEN_ORDER_YINPAN_YIN
+        base = SHUN.index(shigan_gong)
+        for j, shen in enumerate(shen_seq):
+            deity[SHUN[(base + j) % 8]] = shen
+    else:
+        for j, shen in enumerate(SHEN_ORDER):
+            pos = (shigan_pos + j) % 8
+            deity[order[pos]] = shen
+
+    # 9. 暗干（阴盘特有：地盘干按「时干宫-值使落宫」偏移再转，中五干预并入寄宫）
+    angan = None
+    if is_yinpan:
+        earth2 = dict(earth)
+        earth2[ji] = (earth2.get(ji) or '') + (earth2.pop(5, None) or '')
+        an_offset = (SHUN.index(shigan_gong) - SHUN.index(target)) % 8
+        angan = {}
+        for pos, gong in enumerate(SHUN):
+            angan[gong] = earth2[SHUN[(pos + an_offset) % 8]]
+        # 暗干伏吟修正：宫1 天地暗三盘同干时按程序规则重排（QiMen08 特例分支）
+        if angan.get(1) == heaven.get(1) and angan.get(1) == earth2.get(1):
+            base_gan = angan[2]
+            idx38 = 10
+            for i, q in enumerate(QY, 1):
+                if base_gan == q:
+                    idx38 = i
+                    break
+            d25 = (idx38 - 4) if dun == 1 else (idx38 + 4)
+            angan = {}
+            for gong in range(1, 10):
+                n28 = (d25 + gong - 1) if dun == 1 else (d25 - gong + 1)
+                n28 = n28 % 9 or 9
+                angan[gong] = QY[n28 - 1]
 
     # 组装九宫盘
     palaces = []
@@ -363,38 +447,54 @@ def paipan(year, month, day, hour, minute=0, second=0, day_boundary='zi_start',
             'number': gong,
             'earth_stem': earth.get(gong),
             'heaven_stem': heaven.get(gong),
+            'an_stem': (angan or {}).get(gong),
             'star': star.get(gong),
             'door': door.get(gong),
             'deity': deity.get(gong),
         })
 
-    return {
+    r = {
         'four_pillars': {'year': GAN[yg] + ZHI[yz], 'month': GAN[mg] + ZHI[mz],
                          'day': GAN[dg] + ZHI[dz], 'hour': GAN[hg] + ZHI[hz]},
         'dun': '阳' if dun == 1 else '阴',
         'ju': ju,
         'yuan': yuan,
         'jieqi': JQ_NAME[jq],
-        'method': {'chaibu': '拆补', 'zhirun': '置闰'}[method],
+        'method': {'chaibu': '拆补', 'zhirun': '置闰', 'yinpan': '阴盘', 'kejia': '刻家'}[method],
         'xun_dun': dun_gan,
         'ji5_gong': ji,
         'fu_star': fu_star, 'fu_door': fu_door, 'fu_gong': fu_gong,
         'fu_gong_actual': shigan_gong, 'fu_door_actual_gong': target,
         'palaces': palaces,
     }
+    if is_yinpan:
+        r['angan'] = angan
+        r['lunar'] = f"{lM}月{lD}日"
+        r['yuejiang'] = yuejiang
+        r['tianmen'] = [(yuejiang + i - (kz % 12 if method == 'kejia' else hz)) % 12
+                        for i in range(12)]
+    if method == 'kejia':
+        r['four_pillars']['ke'] = ke_str
+        r['ke'] = {'gz': ke_str, 'xu': ke_idx, 'zhi': ZHI[kz]}
+    return r
 
 
 def _render_text(r):
     """人类可读的九宫盘文本"""
     lines = []
     lines.append(f"四柱：{r['four_pillars']['year']}年 {r['four_pillars']['month']}月 "
-                 f"{r['four_pillars']['day']}日 {r['four_pillars']['hour']}时")
-    lines.append(f"定局：{r['dun']}遁 {r['ju']}局（{r['yuan']}元，{r['jieqi']}，{r['method']}法）")
+                 f"{r['four_pillars']['day']}日 {r['four_pillars']['hour']}时"
+                 + (f" 刻{r['four_pillars']['ke']}" if 'ke' in r['four_pillars'] else ""))
+    if r['method'] in ('阴盘', '刻家'):
+        lines.append(f"定局：{r['dun']}遁 {r['ju']}局（{r['method']}法，{r['jieqi']}）")
+    else:
+        lines.append(f"定局：{r['dun']}遁 {r['ju']}局（{r['yuan']}元，{r['jieqi']}，{r['method']}法）")
     lines.append(f"值符 {r['fu_star']} 落{r['fu_gong_actual']}宫（本宫{r['fu_gong']}） · "
                  f"值使 {r['fu_door']} 落{r['fu_door_actual_gong']}宫")
     lines.append("-" * 40)
     for p in r['palaces']:
-        lines.append(f"宫{p['number']} 地={p['earth_stem']} 天={p['heaven_stem']} "
+        an = f" 暗={p['an_stem']}" if p.get('an_stem') else ""
+        lines.append(f"宫{p['number']} 地={p['earth_stem']} 天={p['heaven_stem']}{an} "
                      f"星={p['star']} 门={p['door']} 神={p['deity']}")
     return '\n'.join(lines)
 
@@ -2639,7 +2739,7 @@ def _render_duangua(d):
 if __name__ == '__main__':
     import argparse, json, sys
 
-    ap = argparse.ArgumentParser(description='奇门遁甲排盘（转盘 + 时家；拆补/置闰 定局）')
+    ap = argparse.ArgumentParser(description='奇门遁甲排盘（转盘+时家拆补/置闰；阴盘/刻家）')
     ap.add_argument('pos', nargs='*', type=int, help='位置参数：年 月 日 时 [分] [秒]')
     ap.add_argument('--year', type=int, help='年')
     ap.add_argument('--month', type=int, help='月')
@@ -2649,8 +2749,9 @@ if __name__ == '__main__':
     ap.add_argument('--second', type=int, default=0, help='秒')
     ap.add_argument('--boundary', choices=['zi_start', 'midnight'], default='zi_start',
                     help='换日规则：zi_start=23点子初换日（默认），midnight=0点换日')
-    ap.add_argument('--method', choices=['chaibu', 'zhirun'], default='chaibu',
-                    help='定局法：chaibu=拆补（默认，张志春提倡），zhirun=置闰（超神接气，古籍传统口径）')
+    ap.add_argument('--method', choices=['chaibu', 'zhirun', 'yinpan', 'kejia'], default='chaibu',
+                    help='定局法：chaibu=拆补（默认），zhirun=置闰，yinpan=阴盘时家（王凤麟体系），'
+                         'kejia=阴盘刻家（一时辰12刻每刻10分钟）')
     ap.add_argument('--json', action='store_true', help='输出 JSON')
     a = ap.parse_args()
 
