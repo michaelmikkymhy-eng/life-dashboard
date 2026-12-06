@@ -197,10 +197,10 @@ check("G20 西北->6宫", qp._direction_gong('往西北走'), 6)
 d_trip = qp.duangua(2024, 12, 26, 3, '去南方出差')
 check("G21 出行方向入info", any('南' in i for i in d_trip['zhuanxiang']['info']), True)
 
-# 胎产：坤宫天盘星(胎儿)与天芮(母)生克；驿马
+# 胎产：坤宫天盘星(胎儿)与天芮(母)生克；驿马（《开悟之门》：按时支三合局，酉时→马在亥6宫）
 dt = qp.duangua(2024, 5, 18, 17, '怀孕生产')
 check("G22 胎产母胎比和", any('母胎比和' in c['say'] for c in dt['zhuanxiang']['primary']), True)
-check("G23 驿马(午日->申2宫)", qp._yima_gong(qp.paipan(2024, 5, 18, 17)), 2)
+check("G23 驿马(酉时->亥6宫)", qp._yima_gong(qp.paipan(2024, 5, 18, 17)), 6)
 
 # ---------- H. 原书核对修正 ----------
 print("H. 原书核对修正")

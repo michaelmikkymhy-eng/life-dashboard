@@ -1131,8 +1131,9 @@ def _kun_tianpan_star(r):
 
 
 def _yima_gong(r):
-    """驿马落宫（按日支三合局：申子辰马寅、寅午戌马申、巳酉丑马亥、亥卯未马巳）"""
-    zhi = r['four_pillars']['day'][1]   # 日支字符（r['four_pillars']['day'] 为干支字符串）
+    """驿马落宫（按时支三合局：申子辰马寅、寅午戌马申、巳酉丑马亥、亥卯未马巳。
+    张志春《开悟之门》：以求测时辰地支定马星，日、月、年支的马星奇门中一般不用）"""
+    zhi = r['four_pillars']['hour'][1]  # 时支字符（r['four_pillars']['hour'] 为干支字符串）
     if zhi in '申子辰':
         ma = '寅'
     elif zhi in '寅午戌':
@@ -1195,7 +1196,7 @@ def duangua(year, month, day, hour, question, minute=0, second=0,
     fu_states = [s for ys in fu for s in ys_state(ys)]
 
     # 应期提示
-    yingqi = _yingqi_hints(r, a, zhu_states)
+    yingqi = _yingqi_hints(r, a, zhu_states, category)
 
     result = {
         'question': question, 'category': category,
@@ -1210,8 +1211,8 @@ def duangua(year, month, day, hour, question, minute=0, second=0,
     return result
 
 
-def _yingqi_hints(r, a, zhu_states):
-    """应期提示（空亡出冲、入墓冲墓、门迫制解、伏吟冲/反吟合、内盘外盘远近）"""
+def _yingqi_hints(r, a, zhu_states, category=''):
+    """应期提示（空亡出冲、入墓冲墓、门迫制解、伏吟冲/反吟合、内外盘远近、庚格三法）"""
     hints = []
     day_kong = set(a['day_kong_gong'])
     hour_kong = set(a['hour_kong_gong'])
@@ -1237,6 +1238,67 @@ def _yingqi_hints(r, a, zhu_states):
                 hints.append(f'{z}：静极而动，以冲为应期')
             elif '反吟' in z:
                 hints.append(f'{z}：动极而止，以合为应期')
+    # 破获/找寻/阻止类：庚格三法（张志春《开悟之门》：空亡不为格、乙庚合不为格）
+    if category in ('刑事', '寻人', '失物'):
+        hints += _gengge_yingqi_hints(r, a)
+    return hints
+
+
+def _gengge_yingqi_hints(r, a):
+    """庚格应期提示（《开悟之门》三类庚格）：
+    ①天盘庚临年月日时干（年格年内/月格月内/日格当日/时格时辰内）
+    ②无格且日干为用神：阴日看庚上之干、阳日看庚下之干
+    ③无格且时干为用神：时干临阴星看庚上之干、临阳星看庚下之干
+    排除：庚格宫逢空亡不为格；庚宫含乙（乙庚合贪合忘克）不为格"""
+    hints = []
+    fp = r['four_pillars']
+    idx = {p['number']: p for p in r['palaces']}
+    gg = _ys_gong(r, '庚')
+    if gg is None or gg == 5:
+        return hints
+    p = idx.get(gg)
+    if p is None:
+        return hints
+    hs, es = p['heaven_stem'] or '', p['earth_stem'] or ''
+    # 庚上之干=地盘庚宫的天盘干；庚下之干=天盘庚宫的地盘干
+    geng_shang = geng_xia = None
+    for q in r['palaces']:
+        if '庚' in (q['earth_stem'] or ''):
+            geng_shang = (q['heaven_stem'] or '')[0] if q['heaven_stem'] else None
+        if '庚' in (q['heaven_stem'] or ''):
+            geng_xia = (q['earth_stem'] or '')[0] if q['earth_stem'] else None
+    if gg in set(a['hour_kong_gong']):
+        hints.append(f'庚落{gg}宫逢时旬空亡，空亡不为格，庚格不成立')
+        return hints
+    if '乙' in hs or '乙' in es:
+        hints.append(f'庚落{gg}宫与乙同宫（乙庚合贪合忘克），庚格不成立')
+        return hints
+    tags = []
+    for ti, name, unit in ((fp['year'][0], '年格', '年内'), (fp['month'][0], '月格', '月内'),
+                           (fp['day'][0], '日格', '当日'), (fp['hour'][0], '时格', '时辰内')):
+        if ti in hs or ti in es:
+            tags.append(f'{name}（{unit}为应期）')
+    if tags:
+        hints.append('庚格成立：' + '、'.join(tags) +
+                     '——主可破获/可寻回；若内外盘主远慢，按远近改断月日，并另参庚上下之干定具体月日')
+        return hints
+    # 无四柱庚格：按用神给两种参法
+    day_gan = fp['day'][0]
+    if day_gan in GAN_YANG:
+        d_say = f'阳日看庚下之干：庚下临{geng_xia or "无"}'
+    else:
+        d_say = f'阴日看庚上之干：庚上临{geng_shang or "无"}'
+    sg = _ys_gong(r, '时干')
+    if sg is not None and sg != 5:
+        star = idx[sg]['star']
+        if star in ('天蓬', '天任', '天冲', '天辅', '天禽'):
+            s_say = f'时干临{star}（阳星）看庚下之干：庚下临{geng_xia or "无"}'
+        else:
+            s_say = f'时干临{star}（阴星）看庚上之干：庚上临{geng_shang or "无"}'
+    else:
+        s_say = '时干不落宫，按时干临星阴阳参庚格'
+    hints.append(f'无四柱庚格，日干为用神者：{d_say}')
+    hints.append(f'无四柱庚格，时干为用神者：{s_say}')
     return hints
 
 
@@ -1837,23 +1899,27 @@ def _eval_cond(r, a, cond):
         return _gan_wang_shuai(h, ZHI.index(a['month_zhi'])) == '休囚'
     if t == 'genglin':
         # 庚临年月日时干：庚落宫的天盘干或地盘干为对应天干（张志春庚格口径）
+        # 排除条件（《开悟之门》）：庚格宫逢时旬空亡不为格；庚宫含乙（乙庚合贪合忘克）不为格
         _, x = cond
         g = _ys_gong(r, '庚')
         fp = r.get('four_pillars')
         if g is None or g == 5 or not fp:
+            return False
+        if g in set(a['hour_kong_gong']):
+            return False
+        idx = {p['number']: p for p in r['palaces']}
+        p = idx.get(g)
+        if p is None or '乙' in (p['heaven_stem'] or '') or '乙' in (p['earth_stem'] or ''):
             return False
         idx_map = {'年干': fp['year'][0], '月干': fp['month'][0], '日干': fp['day'][0], '时干': fp['hour'][0]}
         tg = idx_map.get(x)
         if tg is None:
             return False
         target = tg
-        idx = {p['number']: p for p in r['palaces']}
-        p = idx.get(g)
-        if p is None:
-            return False
         return target in (p['heaven_stem'] or '') or target in (p['earth_stem'] or '')
     if t == 'gengge':
         # 庚格计数：庚落宫天盘/地盘干为年月日时干的个数（两庚格必破且快）
+        # 排除条件同 genglin：空亡不为格、乙庚同宫不为格
         n = 0
         gg = _ys_gong(r, '庚')
         fp = r.get('four_pillars')
@@ -1861,6 +1927,10 @@ def _eval_cond(r, a, cond):
             idx = {p['number']: p for p in r['palaces']}
             p = idx.get(gg)
             if p is not None:
+                if gg in set(a['hour_kong_gong']):
+                    return False
+                if '乙' in (p['heaven_stem'] or '') or '乙' in (p['earth_stem'] or ''):
+                    return False
                 hs = p['heaven_stem'] or ''
                 es = p['earth_stem'] or ''
                 for ti in (fp['year'][0], fp['month'][0], fp['day'][0], fp['hour'][0]):
