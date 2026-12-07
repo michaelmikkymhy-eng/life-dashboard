@@ -392,6 +392,254 @@ def keti_ge(r):
     return out
 
 
+# ---------- 毕法赋命中引擎 ----------
+# 前 18 条判定移植自 santeb/daliuren（其 test.js 有合成盘黄金断言）；
+# 其余为据 _大六壬/断法理论整理.md 毕法 100 条核心含义的可程序化扩充（通说定义，逐条注明）。
+# 纪律：只判「条文在盘上成立」，不下吉凶断语。
+BIFA_TAI = {'木': 9, '火': 0, '土': 0, '金': 3, '水': 6}   # 胎神：甲乙酉 丙丁子 戊己子 庚辛卯 壬癸午
+BIFA_JIANG_ELEM = {'贵人': '土', '螣蛇': '火', '朱雀': '火', '六合': '木', '勾陈': '土', '青龙': '木',
+                   '天空': '土', '白虎': '金', '太常': '土', '玄武': '水', '太阴': '金', '天后': '水'}
+WX_MU = {'木': 7, '火': 10, '金': 1, '水': 4, '土': 4}      # 五行墓位（支墓用）
+# 已实现条文的含义（据断法理论整理.md 毕法 100 条，1 行/条）
+BIFA_MEANING = {
+    2: '干上有旬尾、支上有旬首（一旬周遍），占事不脱、所谋皆成',
+    5: '干支四课三传皆居六阳位，利公干不利私谋',
+    6: '课传皆居六阴位，利阴谋私干不利公，昏晦不明',
+    7: '日之禄神作旺神临干上，宜守不宜动，舍而别谋反劳而无功',
+    8: '日干禄神加临支上，主受屈折于人，权摄不正',
+    14: '三传皆财而财太旺（无制），财多身弱反致亏耗',
+    15: '脱气之上再逢脱气，脱耗重重，防虚诈、防人暗算',
+    16: '空亡之上再乘空亡，事已落空，追之无益',
+    17: '三传进连茹而逢空亡，进则落空，宜退不宜进',
+    18: '退连茹退步之脚踩空亡，反宜前进进取',
+    19: '财临胎地又乘生气，占孕主妻怀孕，胎安',
+    20: '财临胎地却乘死气，占孕主损胎、胎不安',
+    21: '干支上神交互相合，主双方交关和合、互有所求而两利',
+    22: '干上、支上各自作合，上下同心，谋事易成',
+    27: '三传本为财，末化日鬼（财生鬼），求财反招灾',
+    28: '三传本为鬼，末化财，险中求财，得之亦危',
+    29: '干旺支衰，人口丰盈而居宅狭窄；人胜宅',
+    30: '支旺干衰，宅大而人丁衰；宅胜人',
+    31: '初生中、中生末、末生日干（递生），主得上人重重举荐',
+    32: '三传层层相克，主众人相欺、层层掣肘',
+    33: '初吉末凶（先好后坏），有始无终，难以改变结局',
+    34: '初凶末吉，苦尽甘来；但乐中有隐患',
+    41: '干支上神逢禄神、驿马，主富贵、迁动之喜',
+    51: '戌（天魁）加亥（天门）为用，谋为皆被阻隔',
+    52: '辰（天罡）加寅（鬼户），众鬼不窥，宜避灾避难',
+    55: '干上乘干前一辰、支上乘支前一辰（天罗地网），动谋则缠身',
+    59: '华盖覆日发用，占身昏晦、遭冤枉难分诉，行人滞留不归',
+    61: '干墓乘白虎（墓虎覆日），占病必死、诸占昏迷凶恶',
+    62: '墓虎临支且克支，占宅有伏尸鬼祸、家有孝服停丧',
+    63: '干支各被上神克，占讼两家皆被责，两边各亏',
+    64: '干被支上神克、支被干上神克（芜淫卦），各怀私情',
+    70: '日鬼临第三、四课（支上两课），官词病患接踵而至',
+    83: '三合局入传，万事有和合之喜',
+    85: '初传遭上下夹克，事不由己、身不由主',
+    89: '旬丁与驿马并见，主必动、行人必至',
+    91: '白虎临干上神为日鬼，凶来迅速',
+    92: '青龙加临日干长生之位，吉来迟、渐次得福',
+}
+
+
+def bifa_hits(r):
+    """毕法赋命中检测。返回 [{n, line, why}]；只判条文在盘上成立，不下吉凶断语。"""
+    out = []
+    try:
+        L = r['lessons']
+        if len(L) < 4 or None in r['san_chuan']:
+            return out
+        gan, zhi = L[0]['u'], L[2]['u']
+        san = r['san_chuan']
+        day_e = r['day_elem'] if r.get('day_elem') is not None else lp.ELEM_S[dg]
+        dg = r['four_pillars']['dg']
+        mz = r['four_pillars']['mz']
+        yz = r['four_pillars']['yz']
+        kv = r['kong_wang']
+
+        def kong(b):
+            return b in kv
+
+        def jiang_at(b):
+            return r['jiang_pan'].get(b, '')
+
+        def hit(n, line, why):
+            out.append({'n': n, 'line': line, 'why': why})
+
+        # ══ santeb 原版 18 条（黄金断言验证过）══
+        # 法2 一旬周遍：干上神、支上神为同旬旬首与旬尾
+        if len(kv) == 2:
+            s0 = (kv[0] + 2) % 12
+            if (gan == s0 and zhi == kv[1]) or (gan == kv[1] and zhi == s0):
+                hit(2, '首尾相见始终宜', '干上神与支上神为同一旬的旬首、旬尾')
+        # 法5/6 六阳/六阴：四课三传上神全阳支或全阴支
+        ups = [L[0]['u'], L[1]['u'], L[2]['u'], L[3]['u'], san[0], san[1], san[2]]
+        yang = sum(1 for b in ups if b % 2 == 0)
+        yin = len(ups) - yang
+        if yang == len(ups):
+            hit(5, '六阳数足须公用', '四课三传上神全是阳支')
+        if yin == len(ups):
+            hit(6, '六阴相继尽昏迷', '四课三传上神全是阴支')
+        # 法7 旺禄临身：日禄临干上神且不落空
+        if gan == lp.LU_BR[dg] and not kong(gan):
+            hit(7, '旺禄临身徒妄作', '日禄临于干上神')
+        # 法8 权摄不正禄临支：日禄加临支上神
+        if zhi == lp.LU_BR[dg]:
+            hit(8, '权摄不正禄临支', '日禄加临支上神')
+        # 法15 脱上逢脱：日干生干上神，干上神又生其天将
+        j_e = BIFA_JIANG_ELEM.get(jiang_at(gan))
+        if j_e and lp.SHENG[ELEM[gan]] == day_e and lp.SHENG[j_e] == ELEM[gan]:
+            hit(15, '脱上逢脱防虚诈', '日干生干上神，干上神又生其所乘天将')
+        # 法16 空上乘空：干上神落旬空又乘天空
+        if kong(gan) and jiang_at(gan) == '天空':
+            hit(16, '空上乘空事莫追', '干上神落旬空又乘天空')
+        # 法17/18 进/退连茹＋相邻两传值旬空
+        jinru = san[1] == (san[0] + 1) % 12 and san[2] == (san[0] + 2) % 12
+        tuiru = san[1] == (san[0] + 11) % 12 and san[2] == (san[0] + 10) % 12
+        if jinru and ((kong(san[0]) and kong(san[1])) or (kong(san[1]) and kong(san[2]))):
+            hit(17, '进茹空亡宜退步', '三传进连茹且相邻两传值旬空')
+        if tuiru and ((kong(san[0]) and kong(san[1])) or (kong(san[1]) and kong(san[2]))):
+            hit(18, '脚踏空亡进用宜', '三传退连茹且相邻两传值旬空')
+        # 法19/20 胎财生气/死气：干上神为日胎神作妻财，又逢月内生气/死气
+        tai = BIFA_TAI.get(day_e)
+        if tai is not None and gan == tai and lp.KE[day_e] == ELEM[gan]:
+            if gan == (mz + 10) % 12:
+                hit(19, '胎财生气妻怀孕', '干上神为日胎神、作妻财，又逢月内生气')
+            if gan == (mz + 4) % 12:
+                hit(20, '胎财死气损胎推', '干上神为日胎神、作妻财，又逢月内死气')
+        # 法21/22 交车相合 / 上下皆合
+        dl, db = r['day_lodge'], r['day_br']
+        if HE6[gan] == db and HE6[zhi] == dl:
+            hit(21, '交车相合交关利', '干上神与日支相合、支上神与干寄宫相合（交车合）')
+        if HE6[gan] == dl and HE6[zhi] == db:
+            hit(22, '上下皆合两心齐', '干上神合干寄宫、支上神合日支（上下皆合）')
+        # 法31 三传递生：三传三合局且局五行生日干，或三传递相生
+        # ⚠️ 三传须三支各异（酉酉酉不得算从革局）
+        san_uniq = len(set(san)) == 3
+        ju_e = None
+        if san_uniq:
+            for gp in KT_SANHE:
+                if san[0] in gp and san[1] in gp and san[2] in gp:
+                    ju_e = {'曲直': '木', '炎上': '火', '润下': '水', '从革': '金'}[gp[3]]
+                    break
+        if (ju_e and lp.SHENG[day_e] == ju_e) or \
+           (lp.SHENG[ELEM[san[1]]] == ELEM[san[0]] and lp.SHENG[ELEM[san[2]]] == ELEM[san[1]]):
+            hit(31, '三传递生人举荐', '三传成%s局生扶日干' % ju_e if ju_e else '三传递相生（初生中、中生末）')
+        # 法32 三传互克：递克
+        if lp.KE[ELEM[san[0]]] == ELEM[san[1]] and lp.KE[ELEM[san[1]]] == ELEM[san[2]]:
+            hit(32, '三传互克众人欺', '三传递相克（初克中、中克末）')
+        # 法85 初遭夹克：初传上被天将克、下被地盘克
+        b0 = san[0]
+        p0 = next((i for i in range(12) if r['tianpan'][i] == b0), -1)
+        j0 = BIFA_JIANG_ELEM.get(jiang_at(b0))
+        if p0 >= 0 and j0 and lp.KE[ELEM[p0]] == ELEM[b0] and lp.KE[j0] == ELEM[b0]:
+            hit(85, '初遭夹克不由己', '初传上天将克之、下地盘克之')
+
+        # ══ 扩充条目（据断法理论整理.md 通说定义，本 skill 扩充）══
+        # 法14 传财太旺：三传皆财（皆我克者）
+        if all(lp.KE[day_e] == ELEM[b] for b in san):
+            hit(14, '传财太旺反财亏', '三传皆妻财而财太旺，财多身弱')
+        # 法27 传财化鬼：初中为财、末为日鬼
+        if lp.KE[day_e] == ELEM[san[0]] and lp.KE[day_e] == ELEM[san[1]] and lp.KE[ELEM[san[2]]] == day_e:
+            hit(27, '传财化鬼财休觅', '初中传皆财、末传化日鬼，求财反招灾')
+        # 法28 传鬼化财：初中为鬼、末为财
+        if lp.KE[ELEM[san[0]]] == day_e and lp.KE[ELEM[san[1]]] == day_e and lp.KE[day_e] == ELEM[san[2]]:
+            hit(28, '传鬼化财钱险危', '初中传皆鬼、末传化财，险中求财')
+        # 法29/30 人宅旺衰：干上神与支上神旺衰对比
+        w_gan, w_zhi = wx_state(gan, mz), wx_state(zhi, mz)
+        if w_gan in ('旺', '相') and w_zhi in ('休', '囚', '死'):
+            hit(29, '眷属丰盈居狭宅', '干上神%s、支上神%s，人旺宅衰' % (w_gan, w_zhi))
+        if w_zhi in ('旺', '相') and w_gan in ('休', '囚', '死'):
+            hit(30, '屋宅宽广致人衰', '支上神%s、干上神%s，宅旺人衰' % (w_zhi, w_gan))
+        # 法33/34 先难后易 / 先易后难
+        r0_, r2_ = wx_rel(ELEM[san[0]], day_e), wx_rel(ELEM[san[2]], day_e)
+        if r0_ in ('生', '比') and r2_ == '克':
+            hit(33, '有始无终难变易', '初传%s日干而末传克日干，先好后坏' % ('生' if r0_ == '生' else '比'))
+        if r0_ == '克' and r2_ in ('生', '比'):
+            hit(34, '苦去甘来乐里悲', '初传克日干而末传%s日干，苦尽甘来' % ('生' if r2_ == '生' else '比'))
+        # 法41 富贵干支逢禄马：禄马分临干支上神
+        if {gan, zhi} == {lp.LU_BR[dg], r['yima']}:
+            hit(41, '富贵干支逢禄马', '禄神与驿马分临干上、支上')
+        # 法51 魁度天门：戌（天魁）加亥（天门）且发用
+        if san[0] == 10 and r['tianpan'][11] == 10:
+            hit(51, '魁度天门关隔定', '戌加亥且发用，谋为皆被阻隔')
+        # 法52 罡塞鬼户：辰（天罡）加寅（鬼户）
+        if r['tianpan'][2] == 4:
+            hit(52, '罡塞鬼户任谋为', '辰加寅，众鬼不窥')
+        # 法55 罗网：干上乘干前一辰、支上乘支前一辰
+        if gan == (dl + 1) % 12 and zhi == (db + 1) % 12:
+            hit(55, '所谋多拙逢罗网', '干上乘干前一辰、支上乘支前一辰')
+        # 法59 华盖覆日：华盖（年支三合墓）临干上
+        if gan == lp.HUAGAI[yz]:
+            hit(59, '华盖覆日人昏晦', '华盖%s覆日干上' % ZHI[gan])
+        # 法61 干乘墓虎：干上神为日干之墓且乘白虎
+        if r['chang_sheng'].get(ZHI[gan]) == '墓' and jiang_at(gan) == '白虎':
+            hit(61, '干乘墓虎无占病', '干上神%s为日干之墓又乘白虎' % ZHI[gan])
+        # 法62 支乘墓虎：支上神为日支五行之墓且乘白虎
+        if zhi == WX_MU[ELEM[db]] and jiang_at(zhi) == '白虎':
+            hit(62, '支乘墓虎有伏尸', '支上神%s为日支之墓又乘白虎' % ZHI[zhi])
+        # 法63 彼此全伤：干支各被其上神克
+        if lp.KE[ELEM[gan]] == day_e and lp.KE[ELEM[zhi]] == ELEM[db]:
+            hit(63, '彼此全伤防两损', '干上神克日干、支上神克日支')
+        # 法64 夫妇芜淫：干上神克日支、支上神克日干（交互相克）
+        if lp.KE[ELEM[gan]] == ELEM[db] and lp.KE[ELEM[zhi]] == day_e:
+            hit(64, '夫妇芜淫各有私', '干上神克日支、支上神克日干，各怀私情')
+        # 法70 鬼临三四：日鬼临第三、四课
+        if lp.KE[ELEM[L[2]['u']]] == day_e or lp.KE[ELEM[L[3]['u']]] == day_e:
+            hit(70, '鬼临三四讼灾随', '日鬼临第三、四课（支上两课）')
+        # 法83 三六合：三传成三合局
+        if ju_e:
+            hit(83, '万事喜忻三六合', '三传会成三合局（%s）' % ju_e)
+        # 法89 任信丁马：旬丁与驿马并见
+        xun0 = r['idx60'] - r['idx60'] % 10
+        if (xun0 + 3) % 12 in san and r['yima'] in san:
+            hit(89, '任信丁马须言动', '旬丁与驿马并见入传，主必动')
+        # 法91 虎临干鬼：干上神乘白虎且为日鬼
+        if jiang_at(gan) == '白虎' and lp.KE[ELEM[gan]] == day_e:
+            hit(91, '虎临干鬼凶速速', '白虎临干上神且为日鬼')
+        # 法92 龙加生气：青龙加临日干长生之位
+        if any(r['chang_sheng'].get(ZHI[b]) == '长生' and jiang_at(b) == '青龙' for b in range(12)):
+            hit(92, '龙加生气吉迟迟', '青龙加临日干长生之位')
+    except Exception:
+        pass
+    return out
+
+
+# ---------- 类神三传（《壬归》卷七·三才门变通法） ----------
+CSC_FB = {'贵人': 1, '青龙': 2}   # 替代链：无天乙取大吉丑、无青龙取功曹寅（原文仅此两条）
+
+
+def class_san_chuan(r, key):
+    """类神自带三传：取事类主神天将所乘之神为初传，其阴神为中传，再传为末传。
+    「阳见其象，情归于阴」。替代链仅两条（贵人→丑、青龙→寅，原文明载）。"""
+    if key not in LEISHEN:
+        return None
+    jiangs = LEISHEN[key]['jiang']
+    p = g0 = None
+    for j in jiangs:
+        for b in range(12):
+            if r['jiang_pan'].get(b) == j:
+                p, g0 = b, j
+                break
+        if p is not None:
+            break
+    if p is None:
+        return None
+    in_kt = list(r['san_chuan']) + [l['u'] for l in r['lessons']]
+    fb = None
+    if p not in in_kt and g0 in CSC_FB:
+        fb, p = g0, CSC_FB[g0]
+    zh = r['tianpan'][p]
+    mo = r['tianpan'][zh]
+    kong = []
+    for nm_, b in (('初传', p), ('中传', zh), ('末传', mo)):
+        if b in r['kong_wang']:
+            kong.append(nm_ + ZHI[b])
+    return {'key': key, 'jiang': g0, 'chu': p, 'zhang': zh, 'mo': mo, 'fb': fb,
+            'offKT': p not in in_kt and fb is None,
+            'kong': '、'.join(kong) or None}
+
+
 # ---------- 课象陈述（判词层，不出成败判语） ----------
 def kexiang_summary(out, b0, lq0, pos, in_c, j0, wx0, rel0, kong0, cs0):
     RP = {'生': '生日干', '克': '克日干', '被生': '日干生之', '被克': '日干克之',
@@ -675,6 +923,29 @@ def divine(year, month, day, hour, minute=0, second=0, q='', jingdu=None,
         lines.append('')
         for ln in pan['lines']:
             lines.append(ln)
+        # 毕法赋命中
+        hits = bifa_hits(r)
+        if hits:
+            lines.append('')
+            lines.append('══ 毕法提示（本盘命中 %d 条，条文在盘上成立、不作吉凶断语） ══' % len(hits))
+            for h in hits:
+                lines.append('· 第%d法【%s】：%s（%s）' % (h['n'], h['line'],
+                                                    BIFA_MEANING.get(h['n'], ''), h['why']))
+        # 类神三传（《壬归》三才门）
+        if qtype and qtype.get('key') in LEISHEN:
+            csc = class_san_chuan(r, qtype['key'])
+            if csc:
+                lines.append('')
+                lines.append('══ 类神三传（《壬归》卷七三才门：「即类以定三传」，与课体三传并行） ══')
+                sc = '%s乘%s' % (ZHI[csc['chu']], csc['jiang'])
+                if csc['fb']:
+                    sc += '（乘神不上课传，取替代链「%s→%s」）' % (csc['fb'], ZHI[csc['chu']])
+                elif csc['offKT']:
+                    sc += '（乘神不上课传，无原文替代链，照取并标注）'
+                lines.append('初传%s → 中传%s（阴神） → 末传%s（再阴）——阳见其象，情归于阴'
+                             % (sc, ZHI[csc['zhang']], ZHI[csc['mo']]))
+                if csc['kong']:
+                    lines.append('传内空亡：%s' % csc['kong'])
         yq = yingqi(r, qtype, nm)
         lines.append('')
         lines.append('══ 应期 ══')

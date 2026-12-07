@@ -66,7 +66,9 @@ const out = samples.map(s => {
     generals: Object.values(r.generals).map(g => g.jiang),
     kvm: r.kvmWang,
     pan1: { verdict: p1.verdict, net: p1.net, hard: p1.hard, item0: (p1.items && p1.items[0]) ? p1.items[0].v : '' },
-    yq1: [y1.win, y1.speed], yq2: [y2.win, y2.speed]
+    yq1: [y1.win, y1.speed], yq2: [y2.win, y2.speed],
+    bifa: DLR.bifaHits(r).map(h => h.n),
+    csc: (() => { const c = DLR.classSanChuan(r, 'cai'); return c ? [c.chu, c.zhang, c.mo, c.fb, c.offKT] : null; })()
   };
 });
 fs.writeFileSync(outPath, JSON.stringify(out));

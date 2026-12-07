@@ -58,7 +58,7 @@ def main():
 
     bad = {'san': 0, 'zongmen': 0, 'gr': 0, 'lessons': 0, 'kvm': 0, 'dsb': 0, 'hsb': 0,
            'ysb': 0, 'msb_stem': 0, 'msb_br': 0, 'moon': 0, 'heaven': 0, 'generals': 0,
-           'pan': 0, 'yq': 0}
+           'pan': 0, 'yq': 0, 'bifa': 0, 'csc': 0}
     cs_skip = 0   # 「临墓」判定差异：本引擎按标准长生表（santeb 表庚/乙/丁/己错位，见 liuren_paipan.py 注释）
     msb_stem_skip = 0
     wanzi_skip = 0   # 晚子时窗口：santeb 用换日后日期+23.x 时比较节气（伪影），跳过节气类字段
@@ -151,6 +151,19 @@ def main():
            (o['yq1'][0], o['yq1'][1], o['yq2'][0], o['yq2'][1]):
             bad['yq'] += 1
             diffs.append(f"应期 {y1['win']}|{y1['speed']} vs {o['yq1'][0]}|{o['yq1'][1]}")
+        # 毕法命中：只比 santeb 共享的 18 条（本引擎另有扩充条，不参与对比）
+        SHARED = {2, 5, 6, 7, 8, 15, 16, 17, 18, 19, 20, 21, 22, 31, 32, 85}
+        b_mine = sorted(SHARED & {h['n'] for h in lr.bifa_hits(r)})
+        b_node = sorted(SHARED & set(o['bifa']))
+        if b_mine != b_node:
+            bad['bifa'] += 1
+            diffs.append(f"毕法 {b_mine} vs {b_node}")
+        # 类神三传（cai）
+        c = lr.class_san_chuan(r, 'cai')
+        c_mine = [c['chu'], c['zhang'], c['mo'], c['fb'], c['offKT']] if c else None
+        if c_mine != o['csc']:
+            bad['csc'] += 1
+            diffs.append(f"类神三传 {c_mine} vs {o['csc']}")
         if diffs:
             details.append((s, '; '.join(diffs)))
 
