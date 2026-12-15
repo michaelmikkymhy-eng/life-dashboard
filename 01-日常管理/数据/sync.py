@@ -264,6 +264,8 @@ def match_stock(ws, name):
 
 def match_category(cat):
     c = str(cat).strip()
+    if c in CATEGORY_EMOJI:          # 精确匹配优先（否则"旅行"会被"行"抢先命中成🚗行）
+        return CATEGORY_EMOJI[c]
     for std in EXPENSE_CATEGORIES:
         if c == std or c in std or std in c:
             return CATEGORY_EMOJI.get(std, std)
