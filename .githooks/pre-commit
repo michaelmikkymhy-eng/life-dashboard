@@ -16,8 +16,9 @@ changed=$(git -c core.quotePath=false diff --cached --name-only --diff-filter=AC
 # 本机可能没有 python3（Windows 常见）或未装 openpyxl。
 # 云端是唯一写入方且已强制校验，本地缺依赖时只警告不拦截，避免 Obsidian 同步被锁死。
 PY=""
-for c in python3 python py; do
-  if command -v "$c" >/dev/null 2>&1; then PY="$c"; break; fi
+# 顺序：python 优先（本机 sandbox 解释器带 openpyxl）；python3 在 WindowsApps 下常为商店占位 stub，不可用，排最后
+for c in python py python3; do
+  if command -v "$c" >/dev/null 2>&1 && "$c" -c "import openpyxl" >/dev/null 2>&1; then PY="$c"; break; fi
 done
 if [ -z "$PY" ]; then
   echo "⚠️  本机未找到 Python，跳过本地一致性校验（以云端校验为准）。"
