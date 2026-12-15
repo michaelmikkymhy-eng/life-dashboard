@@ -74,7 +74,7 @@ EXPENSE_CATEGORIES = ['食', '住', '行', '衣', '个护', '娱乐', '🎁礼�
 CATEGORY_EMOJI = {'食': '🍽食', '住': '🏠住', '行': '🚗行', '衣': '👔衣', '娱乐': '🥃娱乐',
                   '🎁礼尚往来': '🎁礼尚往来', '特殊事件': '💫特殊事件', '医疗': '🏥医疗',
                   '🎬设备': '🎬设备', '旅行': '✈️旅行', '税费': '🏦税费', '保险': '🛡保险',
-                  '个护': '🪥个护', '🪥个护': '🪥个护'}
+                  '个护': '🪥个护', '🪥个护': '🪥个护', '运动': '🏋️运动', '🏋️运动': '🏋️运动'}
 INCOME_DEFAULT_CAT = '💰收入'
 
 # 表头基线：check 时逐格比对，任何错位/顶行立即可见
@@ -264,6 +264,8 @@ def match_stock(ws, name):
 
 def match_category(cat):
     c = str(cat).strip()
+    if c in CATEGORY_EMOJI:          # 精确匹配优先（否则"旅行"会被"行"抢先命中成🚗行）
+        return CATEGORY_EMOJI[c]
     for std in EXPENSE_CATEGORIES:
         if c == std or c in std or std in c:
             return CATEGORY_EMOJI.get(std, std)
