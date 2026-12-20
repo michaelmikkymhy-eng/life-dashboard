@@ -69,12 +69,12 @@ LEGACY_UNTIL = '2026-08-07'
 # 属历史格式差异非错账，故只对 2026-11-01 起的日子做逐项比对。
 SLEEP_CONSIST_FROM = '2026-11-01'
 
-EXPENSE_CATEGORIES = ['食', '住', '行', '衣', '个护', '娱乐', '🎁礼尚往来', '特殊事件', '医疗', '🎬设备', '旅行', '税费', '保险']
+EXPENSE_CATEGORIES = ['食', '住', '行', '衣', '个护', '娱乐', '🎁礼尚往来', '特殊事件', '医疗', '🎬设备', '旅行', '税费', '保险', '运动']
 # 标准 emoji 形式（与台账财务明细一致，改分类请同时更新此处+台账+规范文档）
 CATEGORY_EMOJI = {'食': '🍽食', '住': '🏠住', '行': '🚗行', '衣': '👔衣', '娱乐': '🥃娱乐',
                   '🎁礼尚往来': '🎁礼尚往来', '特殊事件': '💫特殊事件', '医疗': '🏥医疗',
                   '🎬设备': '🎬设备', '旅行': '✈️旅行', '税费': '🏦税费', '保险': '🛡保险',
-                  '个护': '🪥个护', '🪥个护': '🪥个护', '运动': '🏋️运动', '🏋️运动': '🏋️运动'}
+                  '个护': '🪥个护', '🪥个护': '🪥个护', '运动': '🏋️运动', '健身': '🏋️运动', '🏋️运动': '🏋️运动'}
 INCOME_DEFAULT_CAT = '💰收入'
 
 # 表头基线：check 时逐格比对，任何错位/顶行立即可见
@@ -977,7 +977,8 @@ def refresh_fitness_cost(wb):
         n = fws.cell(r, 3).value or ''
         t = fws.cell(r, 4).value or ''
         a = fws.cell(r, 5).value or 0
-        if d and str(d).startswith('2026') and '健身' in str(n) and str(t) == 'expense':
+        cat = str(fws.cell(r, 6).value or '')
+        if d and str(d).startswith('2026') and str(t) == 'expense' and ('健身' in str(n) or cat == '🏋️运动'):
             dd = str(d)[:10]
             gym_expenses[dd] = gym_expenses.get(dd, 0) + float(a)
 
@@ -985,7 +986,7 @@ def refresh_fitness_cost(wb):
     cum_expense = sum(v for d, v in gym_expenses.items() if d < start_date)
     cum_train = 0
     for row_idx, (date, part, cardio) in enumerate(daily, start=2):
-        is_train = '是' if (part and part != '休息') else '否'
+        is_train = '是' if (part and part != '休息' and part != '跳训') else '否'
         if is_train == '是':
             cum_train += 1
         if date in gym_expenses:
@@ -2866,8 +2867,9 @@ def cmd_status(a):
     else:
         kcal_str = f'超 {abs(kcal_remain):g} kcal'
 
+    prot_gap = protein_low - protein
     if protein < protein_low:
-        protein_str = f'蛋白 还需{protein_low - protein:g}g'
+        protein_str = f'蛋白 还需{prot_gap:g}g'
     elif protein > protein_high:
         protein_str = f'蛋白 超{protein - protein_high:g}g'
     else:
@@ -2929,6 +2931,57 @@ def cmd_status(a):
 
     line3 = f'🎯 进度：{progress}% | {motivate}'
 
+    # 第三行附：本周饮食汇总（周一至今，给一周大盘概念；2026-12-19 用户要求加周进度）
+    from datetime import timedelta
+    d0 = datetime.strptime(date, '%Y-%m-%d').date()
+    monday = d0 - timedelta(days=d0.weekday())
+    wk_kcal = wk_p = wk_f = wk_c = wk_target = 0.0
+    wk_days = 0
+    for rr in range(2, dws.max_row + 1):
+        ds = str(dws.cell(rr, 1).value or '')[:10]
+        if not ds:
+            continue
+        try:
+            dd = datetime.strptime(ds, '%Y-%m-%d').date()
+        except ValueError:
+            continue
+        if monday <= dd <= d0:
+            wk_kcal += float(dws.cell(rr, 5).value or 0)
+            wk_p += float(dws.cell(rr, 6).value or 0)
+            wk_f += float(dws.cell(rr, 7).value or 0)
+            wk_c += float(dws.cell(rr, 8).value or 0)
+            part_wk = str(dws.cell(rr, 9).value or '')
+            rest_wk = '休息' in part_wk
+            wk_target += TARGETS[PLAN]['rest' if rest_wk else 'train']['kcal']
+            wk_days += 1
+    if wk_days > 0 and wk_target > 0:
+        wk_pct = int(round(wk_kcal / wk_target * 100))
+        rem = wk_target - wk_kcal  # 本周剩余可摄入热量
+        sunday = monday + timedelta(days=6)
+        days_left = (sunday - d0).days + 1  # 含今天的本周剩余天数
+        # 蛋白侧重提示（附在周进度行；用户只重点关注蛋白）
+        if prot_gap >= 40:
+            prot_tip = '蛋白严重缺，以蛋白为主'
+        elif prot_gap >= 15:
+            prot_tip = '蛋白偏少，搭配优质蛋白'
+        else:
+            prot_tip = ''
+        prot_suffix = f'｜{prot_tip}' if prot_tip else ''
+        if rem < target_kcal:
+            wk_state = '紧张'
+            # 建议今日还能摄入上限：周余量分摊到剩余天数，且不超过当日剩余
+            limit = min(kcal_remain, rem / days_left) if days_left > 0 else kcal_remain
+            limit = max(limit, 0)
+            line3b = f'📅 周进度：{wk_pct}% · 紧张｜今日建议 ≤ {round(limit / 10) * 10:.0f} kcal{prot_suffix}'
+        elif rem < 2 * target_kcal:
+            wk_state = '计划中'
+            line3b = f'📅 周进度：{wk_pct}% · 计划中{prot_suffix}'
+        else:
+            wk_state = '宽松'
+            line3b = f'📅 周进度：{wk_pct}% · 宽松{prot_suffix}'
+    else:
+        line3b = ''
+
     # 第四行：健身成本核算（当年健身卡花费 / 当年训练次数）
     # 基准：台账建立前（2026-07-29 前）用户确认的历史次数 54 次（2026-08-29 口述存档）
     GYM_BASE_VISITS = 54
@@ -2938,8 +2991,10 @@ def cmd_status(a):
     for rr in range(2, fws_stat.max_row + 1):
         ds_stat = str(fws_stat.cell(rr, 1).value or '')[:10]
         name_stat = str(fws_stat.cell(rr, 3).value or '')
+        type_stat = str(fws_stat.cell(rr, 4).value or '')
+        cat_stat = str(fws_stat.cell(rr, 6).value or '')
         amt_stat = fws_stat.cell(rr, 5).value
-        if ds_stat.startswith(year_prefix) and '健身' in name_stat:
+        if ds_stat.startswith(year_prefix) and type_stat == 'expense' and ('健身' in name_stat or cat_stat == '🏋️运动'):
             try:
                 v = float(amt_stat or 0)
                 if v > 0:
@@ -2950,7 +3005,7 @@ def cmd_status(a):
     for rr in range(2, dws.max_row + 1):
         ds_stat = str(dws.cell(rr, 1).value or '')[:10]
         tr_stat = str(dws.cell(rr, 9).value or '')
-        if ds_stat.startswith(year_prefix) and tr_stat and '休息' not in tr_stat:
+        if ds_stat.startswith(year_prefix) and tr_stat and '休息' not in tr_stat and '跳训' not in tr_stat:
             gym_visits += 1
     if gym_visits > 0 and gym_cost > 0:
         per_visit = round(gym_cost / gym_visits, 1)
@@ -2966,6 +3021,8 @@ def cmd_status(a):
     if line2:
         print(f'💡 提醒：{line2}')
     print(line3)
+    if line3b:
+        print(line3b)
     if line4:
         print(line4)
 
