@@ -164,6 +164,36 @@ def validate_jieqi():
     return fail == 0
 
 
+def validate_biannian():
+    """行爻编年锚点校验：统宗卷十六 22 条「某年運行某卦某爻」原文对照（含之卦）"""
+    from taiyi_paipan import xingyao_biannian
+    anchors = [
+        (605, '既濟', '初九', '蹇'), (640, '既濟', '六二', '需'), (664, '既濟', '九三', '屯'),
+        (700, '既濟', '六四', '革'), (724, '既濟', '九五', '明夷'), (760, '既濟', '上六', '家人'),
+        (784, '未濟', '初九', '睽'), (808, '未濟', '九二', '晉'), (844, '未濟', '六三', '鼎'),
+        (868, '未濟', '九四', '蒙'), (904, '未濟', '六五', '訟'), (928, '未濟', '上九', '解'),
+        (964, '艮', '初六', '賁'), (988, '艮', '六二', '蠱'), (1012, '艮', '九三', '剝'),
+        (1048, '艮', '六四', '旅'), (1072, '艮', '六五', '漸'), (1096, '艮', '上九', '謙'),
+        (1132, '兌', '初九', '困'), (1168, '兌', '九二', '隨'), (1204, '兌', '六三', '夬'),
+        (1228, '兌', '九四', '節'),
+    ]
+    fail = 0
+    for y, g, ya, zhi in anchors:
+        r = xingyao_biannian(y)
+        if not isinstance(r, dict) or r['卦'] != g or r['爻'] != ya or r['之卦'] != zhi:
+            fail += 1
+            print('行爻编年不一致', y, g, ya, zhi, r)
+    # 边界：604 起、1263 止、1264+ 超范围
+    if not isinstance(xingyao_biannian(604), dict) or not isinstance(xingyao_biannian(1263), dict):
+        fail += 1
+        print('行爻编年边界异常', xingyao_biannian(604), xingyao_biannian(1263))
+    if isinstance(xingyao_biannian(1264), dict):
+        fail += 1
+        print('行爻编年超范围未拦截', xingyao_biannian(1264))
+    print('=== 行爻编年锚点校验：{} 例 + 边界 3 项，不一致 {} ==='.format(len(anchors), fail))
+    return fail
+
+
 def main():
     random.seed(42)
     cases = []
@@ -255,6 +285,7 @@ def main():
             fail += 1
             print('不一致', c, diffs)
     print('=== 回测完成：总样本 {}，不一致 {}，基准库报错 {}，23点豁免 {}，节气口径豁免 {} ==='.format(total, fail, err, skip, jqskip))
+    validate_biannian()
     print('=== 交叉验证 1：23 点换日口径（lunar_python 独立历法库，{} 例） ==='.format(len(cases23)))
     validate_23h(cases23)
     print('=== 交叉验证 2：节气时刻（ephem 独立天文计算 vs sxtwl） ===')
