@@ -6,6 +6,9 @@
   python qimen.py --year 2024 --month 12 --day 26 --hour 3 --question "求财" [--json]
 
 输出：盘面 + 断法定式 + 用神落宫 + 应期提示（供 AI 按 SKILL.md 断法规则生成最终吉凶结论）
+
+版本: 1.0.0（updated 2026-12-04）
+变更: 初始归档；脚本自身版本与引用的上游基准版本（排盘库版本、回测断言数等）分开记录，不得混写。
 """
 import argparse, json, sys
 import qimen_paipan as qp

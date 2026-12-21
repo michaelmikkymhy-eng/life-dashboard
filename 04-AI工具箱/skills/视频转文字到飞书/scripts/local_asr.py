@@ -6,6 +6,9 @@
 
 模型目录约定: D:\\models\\fw-<size>，可用环境变量 FW_MODEL_DIR 覆盖。
 优先 large-v3，依次回退 medium / small。
+
+版本: 1.0.0（updated 2026-11-22）
+变更: 初始归档；脚本自身版本与引用的上游基准版本（排盘库版本、回测断言数等）分开记录，不得混写。
 """
 import os
 import sys

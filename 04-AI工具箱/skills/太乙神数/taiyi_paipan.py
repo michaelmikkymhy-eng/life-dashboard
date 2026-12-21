@@ -6,6 +6,9 @@
 - 算法基准：kintaiyi 0.2.3（github.com/kentang2017/kintaiyi），跨库回测见 test_taiyi.py
 - 历法层：sxtwl（四柱/农历/节气），公历儒略日自算，不依赖 ephem/cn2an/numpy
 - 本引擎只产出盘面定式；断法层见 SKILL.md
+
+版本: 1.0.0（updated 2026-12-21）
+变更: 初始归档；脚本自身版本与引用的上游基准版本（排盘库版本、回测断言数等）分开记录，不得混写。
 """
 import datetime
 import sxtwl

@@ -3,6 +3,9 @@
 
 用法:
     python dl_model.py [large-v3|medium]
+
+版本: 1.0.0（updated 2026-11-22）
+变更: 初始归档；脚本自身版本与引用的上游基准版本（排盘库版本、回测断言数等）分开记录，不得混写。
 """
 import os
 import sys
