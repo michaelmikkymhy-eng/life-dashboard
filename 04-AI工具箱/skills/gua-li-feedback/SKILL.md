@@ -1,9 +1,9 @@
 # gua-li-feedback
 
 ## 版本元数据
-- version: 1.0.0
-- updated: 2026-12-15
-- changelog: 版本元数据初始归档；现行规则/算法口径
+- version: 1.1.0
+- updated: 2026-12-21
+- changelog: 反馈闭环纳入太乙：路径清单/主线/备档增加太乙卦例（四盘同看 2027 年运线，太乙001）；其余规则不变。
 
 **Description:** 卦例反馈回填工作流：用户口报已占卦相关的事实/结果后，自动按「卦主×主线」跨术检索（六壬/奇门/六爻）全部相关卦例，将同一事实写入每条相关卦的反馈节（只记验证不改原判），更新卦例总索引状态，并同步 Obsidian 备档。当用户报出与过往占卦相关的事实、进展、结果（如「贺立面试通过了」「XX 入职了」「XX 没成」），或要求回填/登记反馈、更新卦例档案时调用。
 
@@ -37,7 +37,7 @@
 | 米泓宇 | 女（六爻065） |
 | 王七七 | 女，1997-02-11 生（丁丑年，年命丑，行年卯）；六壬007／奇门013／六爻067 来意占的对方 |
 
-**主线**（按卦主分组，已建）：自己=求职线／合作线（跨境电商）／迁移定居线／年前兼职线；贺立=工作线（万岁山，含景区 NPC 分配）；其余卦主=单卦零散线。
+**主线**（按卦主分组，已建）：自己=求职线／合作线（跨境电商）／迁移定居线／年前兼职线／2027年运线；贺立=工作线（万岁山，含景区 NPC 分配）；其余卦主=单卦零散线。
 
 **同起组编号**：`YYYYMMDD-HHMM`。六壬与奇门同时刻同人同问共用一个组号；六爻单术无组号。
 
@@ -48,8 +48,9 @@
 | 六壬卦例源 | `c:\Users\Administrator\.trae-cn\skills\daliuren-divination\大六壬卦例_*.md` |
 | 奇门卦例源 | `c:\Users\Administrator\.trae-cn\skills\qimen-dunjia\奇门卦例_*.md` |
 | 六爻卦例源 | `d:\Projects\17.AI Project\LIUYAO\卦例_*.md` ＋ `六爻卦例待反馈清单.md` |
+| 太乙卦例源 | `d:\Projects\17.AI Project\LIUYAO\.trae\skills\taiyi-shenshu\太乙卦例_*.md`（写后同步源目录 `D:\Projects\10.应用开发\年轮\04-AI工具箱\skills\太乙神数\` 保持双份） |
 | 总索引 | `d:\Projects\17.AI Project\LIUYAO\卦例总索引.md` |
-| Obsidian 备档 | `D:\Projects\10.应用开发\年轮\04-AI工具箱\卦例备档\`（子目录 `大六壬\`、`奇门\`、`六爻\`；总索引放根目录） |
+| Obsidian 备档 | `D:\Projects\10.应用开发\年轮\04-AI工具箱\卦例备档\`（子目录 `大六壬\`、`奇门\`、`六爻\`、`太乙\`；总索引放根目录） |
 | 项目记忆 | `c:\Users\Administrator\.trae-cn\memory\projects\-d-Projects-17-AI-Project-LIUYAO--p2-d4135029fe855af4dfd0\project_memory.md` |
 
 检索命令模板（Grep 元信息头，跨三术）：

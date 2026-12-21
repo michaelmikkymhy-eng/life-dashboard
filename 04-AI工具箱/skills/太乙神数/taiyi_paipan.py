@@ -473,17 +473,15 @@ def paipan(year, month, day, hour, minute=0, ji=0, method=0):
     # 纪元
     def _jiyuan():
         if ji in (0, 1, 2):
-            n2 = 1 if acc % 360 == 1 else int((acc % 360) // 60 + 1)
-            if n2 > 6:
-                n2 -= 6
-            n1 = int(acc % 360 % 72 % 24 / 3)
+            seg = acc % 360
+            # 紀/元按古籍「紀法六十」「元法七十二」口径：第1紀=1..60，甲子元=1..72（seg=0 归上一周壬子元段，与 k 记 72 局自洽）
+            n2 = 6 if seg == 0 else (seg + 59) // 60
+            n1 = int(seg % 72 % 24 / 3)
             if n1 == 0:
                 n1 = 1
             if n1 > 6:
                 n1 -= 6
-            yn = int(round((acc % 360) / 72, 0))
-            if yn == 0:
-                yn = 1
+            yn = 5 if seg == 0 else (seg + 71) // 72
             yuan_zhi = ['甲子', '丙子', '戊子', '庚子', '壬子'][yn - 1]
             return '第{}紀第{}{}元'.format('一二三四五六'[n2 - 1], '一二三四五六'[n1 - 1], yuan_zhi)
         if ji == 3:

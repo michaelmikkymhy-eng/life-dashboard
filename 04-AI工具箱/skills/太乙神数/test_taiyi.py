@@ -93,6 +93,77 @@ def compare(y, m, d, h, mi, ji, method):
     return diffs
 
 
+def validate_23h(cases):
+    """23 点换日交叉验证：lunar_python（独立历法库）vs 本引擎四柱"""
+    from lunar_python import Solar
+    n, fail = 0, 0
+    for c in cases:
+        y, m, d, h, mi, ji, method = c
+        p = paipan(y, m, d, h, mi, ji, method)
+        gz4 = p['干支']
+        s = Solar.fromYmdHms(y, m, d, 23, 40, 0)
+        l = s.getLunar()
+        lp = [l.getYearInGanZhi(), l.getMonthInGanZhi(), l.getDayInGanZhiExact(), l.getTimeInGanZhi()]
+        n += 1
+        for i, (a, b) in enumerate(zip(gz4, lp)):
+            if a != b:
+                fail += 1
+                print('  不一致 例{} 柱{} 引擎={} lunar_python={}'.format(c, i, a, b))
+    print('  共 {} 例（每例 4 柱），不一致 {} 柱'.format(n, fail))
+    return fail == 0
+
+
+def validate_jieqi():
+    """节气时刻交叉验证：ephem 独立天文计算 vs sxtwl（阈值 10 分钟）"""
+    import ephem
+    import math
+    import sxtwl as _sxtwl
+    from taiyi_paipan import _jd
+    targets = [('冬至', 270.0, 12, 22, 0), ('小寒', 285.0, 1, 5, 1),
+               ('春分', 0.0, 3, 21, 6), ('夏至', 90.0, 6, 21, 12),
+               ('秋分', 180.0, 9, 23, 18), ('大雪', 255.0, 12, 7, 23)]
+    n, fail = 0, 0
+    for year in (2020, 2022, 2024, 2026, 2028):
+        # sxtwl 年表从立春到次年立春：合并前后两年表，只收落在 year 年内的节气
+        jq_map = {}
+        for yy in (year - 1, year):
+            for info in _sxtwl.getJieQiByYear(yy):
+                jd_yyyy = _jd(datetime.datetime(year, 1, 1, 0, 0))
+                jd_next = _jd(datetime.datetime(year + 1, 1, 1, 0, 0))
+                if jd_yyyy <= info.jd < jd_next:
+                    jq_map[info.jqIndex] = info.jd
+        for name, lon_deg, mth, day, idx in targets:
+            guess = _jd(datetime.datetime(year, mth, day, 12, 0))
+            target = math.radians(lon_deg)
+            lo, hi = guess - 16, guess + 16
+            for _ in range(40):
+                mid = (lo + hi) / 2
+                # ephem.Date(浮点)/Sun(浮点) 都按 Dublin JD 解释——标准 JD 需减 2415020 偏移；
+                # Sun 的 ra/dec 是 J2000 坐标，epoch 必须给 J2000（否则引入岁差误差）
+                s = ephem.Sun(ephem.Date(mid - 2415020.0))
+                lon = float(ephem.Ecliptic(ephem.Equatorial(s.ra, s.dec, epoch=ephem.J2000)).lon)
+                while lon < target - math.pi:
+                    lon += 2 * math.pi
+                while lon > target + math.pi:
+                    lon -= 2 * math.pi
+                if lon < target:
+                    lo = mid
+                else:
+                    hi = mid
+            jd_ephem = (lo + hi) / 2
+            jd_sxtwl = jq_map.get(idx)
+            if jd_sxtwl is None:
+                continue
+            # ephem 出 UT 时刻，sxtwl jd 是东八区口径：+8h 后比较
+            diff_min = abs((jd_ephem + 8.0 / 24) - jd_sxtwl) * 1440
+            n += 1
+            if diff_min > 10:
+                fail += 1
+                print('  偏差过大 {} {} {:.1f} 分钟'.format(year, name, diff_min))
+    print('  共 {} 个节气时刻对比（阈值 10 分钟），超差 {} 个'.format(n, fail))
+    return fail == 0
+
+
 def main():
     random.seed(42)
     cases = []
@@ -135,12 +206,33 @@ def main():
     cases.append((2008, 3, 8, 23, 0, 2, 0))
     cases.append((2013, 7, 15, 23, 0, 3, 0))
 
+    # 分计样本（补齐回测覆盖：此前仅 1 个定点样本）
+    for _ in range(30):
+        y = random.randint(2000, 2030)
+        m = random.randint(1, 12)
+        d = random.randint(1, 28)
+        h = random.randint(0, 22)
+        mi = random.randint(0, 59)
+        cases.append((y, m, d, h, mi, 4, 0))
+
+    # 农历年边界日样本（立春/春节交界，年计+月计+日计各一组）
+    _bd = [
+        (2027, 2, 3, 12, 0), (2027, 2, 4, 10, 0), (2027, 2, 4, 12, 0), (2027, 2, 5, 12, 0),
+        (2027, 2, 6, 12, 0), (2027, 2, 7, 12, 0), (2026, 2, 17, 12, 0), (2027, 1, 22, 12, 0),
+    ]
+    for c in _bd:
+        cases.append(tuple(c) + (0, 0))
+        cases.append(tuple(c) + (1, 0))
+        cases.append(tuple(c) + (2, 0))
+
     total, fail, err, skip, jqskip = 0, 0, 0, 0, 0
+    cases23 = []
     for c in cases:
         y, m, d, h, mi, ji, method = c
         if h == 23:
             skip += 1
-            continue  # 基准库 23 点换日 bug，豁免
+            cases23.append(c)
+            continue  # 基准库 23 点换日 bug 豁免；本引擎口径改由 validate_23h 交叉验证
         if ji >= 3:
             # 时计/分计阴阳遁依赖节气：基准库天文近似 vs sxtwl 精确节气，交界处豁免
             from taiyi_paipan import prev_jieqi as my_jq
@@ -163,6 +255,10 @@ def main():
             fail += 1
             print('不一致', c, diffs)
     print('=== 回测完成：总样本 {}，不一致 {}，基准库报错 {}，23点豁免 {}，节气口径豁免 {} ==='.format(total, fail, err, skip, jqskip))
+    print('=== 交叉验证 1：23 点换日口径（lunar_python 独立历法库，{} 例） ==='.format(len(cases23)))
+    validate_23h(cases23)
+    print('=== 交叉验证 2：节气时刻（ephem 独立天文计算 vs sxtwl） ===')
+    validate_jieqi()
 
 
 if __name__ == '__main__':
