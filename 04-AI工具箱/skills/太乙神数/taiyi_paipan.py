@@ -212,6 +212,18 @@ def prev_jieqi(dt):
     return best  # (jd, 名)
 
 
+def next_jieqi(dt):
+    """下一个节气（含当天未交接者）——基准库 jq() 的口径"""
+    jd_now = _jd(dt)
+    best = None
+    for y in (dt.year - 1, dt.year, dt.year + 1):
+        for info in sxtwl.getJieQiByYear(y):
+            if info.jd > jd_now:
+                if best is None or info.jd < best[0]:
+                    best = (info.jd, JIEQI_NAMES[info.jqIndex], info.jqIndex)
+    return best  # (jd, 名, 索引)
+
+
 def lunar_date(year, month, day):
     d = sxtwl.fromSolar(year, month, day)
     return {'年': d.getLunarYear(), '月': d.getLunarMonth(), '日': d.getLunarDay()}
@@ -586,24 +598,28 @@ def paipan(year, month, day, hour, minute=0, ji=0, method=0):
     else:
         fbwl = '飛鳥方向不明確，和'
 
-    # 二十八宿值日
+    # 二十八宿值日（沿基准库口径：取「下一个节气」+ 前一年同名节气距离，360 度宿度循环）
     def _starhouse():
         numlist = [13, 9, 16, 5, 5, 17, 10, 24, 7, 11, 25, 18, 17, 10, 17, 13, 14, 11, 16, 1, 9, 30, 3, 14, 7, 19, 19, 18]
         gensulist = []
         for i in range(28):
             gensulist += [SU[i]] * numlist[i]
         jqsulist = [('斗', 9), ('斗', 24), ('女', 8), ('危', 2), ('室', 1), ('壁', 1), ('奎', 4), ('婁', 2), ('胃', 4), ('昴', 4), ('畢', 8), ('參', 6), ('井', 1), ('井', 27), ('柳', 8), ('張', 3), ('翼', 1), ('翼', 16), ('軫', 13), ('角', 9), ('房', 1), ('氐', 2), ('尾', 6), ('箕', 24)]
-        pjq = prev_jieqi(dt)
-        if pjq is None:
+        njq = next_jieqi(dt)
+        if njq is None:
             return None
-        pjq_name = pjq[1]
-        # 节气序（冬至起）-> jqsulist 下标
-        idx = JIEQI_NAMES.index(pjq_name) if pjq_name in JIEQI_NAMES else 0
+        idx = njq[2]
         su_name, su_deg = jqsulist[idx]
-        distance = int(_jd(dt)) - int(pjq[0])
+        prev_jd = None
+        for info in sxtwl.getJieQiByYear(year - 1):
+            if info.jqIndex == idx:
+                prev_jd = info.jd
+        if prev_jd is None:
+            return None
+        distance = int(_jd(dt)) - int(prev_jd)
         n = gensulist.index(su_name) + su_deg + distance
         if n > 360:
-            return gensulist[n - 360]
+            return _new_list(gensulist, su_name)[(n - 360) % 360]  # 基准库此处会越界，取模防御
         return gensulist[n]
 
     star = _starhouse()
