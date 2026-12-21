@@ -267,19 +267,30 @@ def accnum(ji_style, method, year, month, day, hour, minute=0):
 def paipan(year, month, day, hour, minute=0, ji=0, method=0):
     """主排盘入口，返回盘面 dict（字段对齐基准库）"""
     dt = datetime.datetime(year, month, day, hour, minute)
-    solar = sxtwl.fromSolar(year, month, day)
+    # 23 点子初换日：日柱/时柱按次日 0 点（对齐基准库口径）
+    if hour == 23:
+        dt2 = dt + datetime.timedelta(hours=1)
+        solar = sxtwl.fromSolar(dt2.year, dt2.month, dt2.day)
+        h_for_gz = dt2.hour
+    else:
+        solar = sxtwl.fromSolar(year, month, day)
+        h_for_gz = hour
     tg, dz = TIAN_GAN, DI_ZHI
     y_gz = '{}{}'.format(tg[solar.getYearGZ().tg], dz[solar.getYearGZ().dz])
     m_gz = '{}{}'.format(tg[solar.getMonthGZ().tg], dz[solar.getMonthGZ().dz])
     d_gz = '{}{}'.format(tg[solar.getDayGZ().tg], dz[solar.getDayGZ().dz])
-    h_gz = '{}{}'.format(tg[solar.getHourGZ(hour).tg], dz[solar.getHourGZ(hour).dz])
+    h_gz = '{}{}'.format(tg[solar.getHourGZ(h_for_gz).tg], dz[solar.getHourGZ(h_for_gz).dz])
     gz4 = [y_gz, m_gz, d_gz, h_gz]
     lunar = lunar_date(year, month, day)
 
     acc = accnum(ji, method, year, month, day, hour, minute)
 
-    # 太岁（按计式取年/月/日/时支）
-    taishui = gz4[{0: 0, 1: 1, 2: 2, 3: 3, 4: 3}.get(ji, 0)][1]
+    # 太岁（按计式取年/月/日/时支；分计取分干支支——两分钟一干支，甲子起）
+    if ji == 4:
+        fen_idx = (hour * 60 + minute) // 2 % 60
+        taishui = DI_ZHI[fen_idx % 12]
+    else:
+        taishui = gz4[{0: 0, 1: 1, 2: 2, 3: 3}.get(ji, 0)][1]
 
     # 局数
     k = acc % 72
@@ -295,10 +306,10 @@ def paipan(year, month, day, hour, minute=0, ji=0, method=0):
         dun = '陽' if (pjq and pjq[1] in yang_set) else '陰'
     li_tian = {1: '理天', 2: '理地', 0: '理人'}[k % 3] if k % 3 != 0 else '理人'
 
-    # 太乙宫数（洛书 1-9）
+    # 太乙宫数（洛书 1-9，太乙不入中宫：阳遁 24 年一周，阴遁 24 年一周）
     def _ty():
-        yang_seq = [1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4, 5, 6, 6, 6, 7, 7, 7, 8, 8, 8, 9, 9, 9] * 3
-        yin_seq = [9, 9, 9, 8, 8, 8, 7, 7, 7, 6, 6, 6, 4, 4, 3, 3, 3, 2, 2, 2, 1, 1, 1, 1] * 3
+        yang_seq = [1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4, 6, 6, 6, 7, 7, 7, 8, 8, 8, 9, 9, 9] * 3
+        yin_seq = [9, 9, 9, 8, 8, 8, 7, 7, 7, 6, 6, 6, 4, 4, 4, 3, 3, 3, 2, 2, 2, 1, 1, 1] * 3
         return (yang_seq if dun == '陽' else yin_seq)[k - 1]
 
     ty_num = _ty()
@@ -330,8 +341,10 @@ def paipan(year, month, day, hour, minute=0, ji=0, method=0):
 
     dm = _se()
 
-    # 主算/客算/定算（同构算法）
-    def _calc(eye):
+    # 主算/客算/定算（同构算法；ty==5 为防御性分支——古法太乙不入中宫，正常不触发）
+    def _calc(eye, is_set=False):
+        if ty_num == 5:
+            return 0
         lnum = [8, 8, 3, 3, 4, 4, 9, 9, 2, 2, 7, 7, 6, 6, 1, 1]
         eye_num = dict(zip(_new_list(SIXTEEN, '亥'), lnum))[eye]
         eye_jc = 1 if eye in JC else 0
@@ -339,6 +352,8 @@ def paipan(year, month, day, hour, minute=0, ji=0, method=0):
         eye_jc1 = 1 if eye in JC1 else 0
         order = _new_list(NUM, eye_num)
         if eye_jc == 1 and ty_jc != 1 and eye_jc1 != 1:
+            if is_set and sum(order[:order.index(ty_num)]) == 0:
+                return 1
             return sum(order[:order.index(ty_num)]) + 1
         if eye_jc != 1 and ty_jc != 1 and eye_jc1 == 1:
             return sum(order[:order.index(ty_num)])
@@ -347,15 +362,20 @@ def paipan(year, month, day, hour, minute=0, ji=0, method=0):
         if eye_jc == 1 and ty_jc == 1 and eye_jc1 != 1:
             return sum(order[:order.index(ty_num)]) + 1
         if eye_jc != 1 and ty_jc == 1 and eye_jc1 == 1:
+            if is_set and sum(order[:order.index(ty_num)]) == 0:
+                return 1
             return sum(order[:order.index(ty_num)])
-        if eye_jc != 1 and ty_jc != 1 and eye_jc1 != 1 and ty_num != eye_num:
-            return sum(order[:order.index(ty_num)])
-        if eye_jc != 1 and ty_jc != 1 and eye_jc1 != 1 and ty_num == eye_num:
+        if eye_jc != 1 and ty_jc != 1 and eye_jc1 != 1:
+            if is_set:
+                return sum(order[:order.index(ty_num)])
+            if ty_num != eye_num:
+                return sum(order[:order.index(ty_num)])
             return ty_num
+        return None
 
     home_cal = _calc(wc)
     away_cal = _calc(sj)
-    set_cal = _calc(dm)
+    set_cal = _calc(dm, is_set=True)
 
     def _general(cal, is_home=True):
         if cal == 1:
@@ -389,16 +409,16 @@ def paipan(year, month, day, hour, minute=0, ji=0, method=0):
 
     # 飞符
     fly = int((acc % 360 % 36) / 3)
-    fly_fu = _new_list(DI_ZHI, '辰')[fly] if 0 < fly <= 12 else '中'
+    fly_fu = _new_list(DI_ZHI, '辰')[fly - 1] if 1 <= fly <= 11 else '中'
 
     # 五福/帝符/太尊/飞鸟/三风五风八风/大游/小游
-    wufu = _new_list('乾艮巽坤中', '乾')[int((acc + 250) % 225 / 45)]
+    wufu = {0: 5, 1: '乾', 2: '艮', 3: '巽', 4: '坤'}[int((acc + 250) % 225 / 45)]
     kf = acc % 20
     if kf > 16:
         kf -= 16
     king_fu = _new_list(GONG_LIST, '戌')[kf - 1] if 0 < kf <= 16 else '中'
     tj = acc % 4
-    tai_jun = {0: '子', 1: '午', 2: '卯', 3: '酉'}.get(tj, '中')
+    tai_jun = {0: '中', 1: '子', 2: '午', 3: '卯'}[tj]
     fb = acc % 9
     fly_bird = {0: 5, 1: 1, 2: 8, 3: 3, 4: 4, 5: 9, 6: 2, 7: 7, 8: 6}.get(fb, 5)
     f3 = acc % 9
@@ -410,7 +430,8 @@ def paipan(year, month, day, hour, minute=0, ji=0, method=0):
     f8 = acc % 9
     eight_wind = {0: 5, 1: 2, 2: 3, 3: 5, 4: 6, 5: 7, 6: 8, 7: 9, 8: 1}.get(f8, 5)
     by = (acc + 34) % 388
-    by = by if by < 36 else by // 36
+    if by > 36:
+        by = by // 36
     big_yo = {7: 1, 8: 2, 9: 3, 1: 4, 2: 5, 3: 6, 4: 7, 6: 8}.get(int(by), 5)
     sy = acc % 360
     if sy < 24:
@@ -428,7 +449,11 @@ def paipan(year, month, day, hour, minute=0, ji=0, method=0):
     bl = (ly2 + 12607) % 4320 % 288 % 24
     if bl > 12:
         bl = (bl - 12) % 12
-    bai_liu = _new_list(DI_ZHI, '酉')[bl - 1] if bl != 0 else _new_list(DI_ZHI, '酉')[11]
+        bai_liu = _new_list(DI_ZHI, '卯')[bl - 1] if bl != 0 else '申'
+    elif bl == 0:
+        bai_liu = _new_list(DI_ZHI, '酉')[11]
+    else:
+        bai_liu = _new_list(DI_ZHI, '酉')[bl - 1]
 
     # 纪元
     def _jiyuan():
@@ -466,9 +491,9 @@ def paipan(year, month, day, hour, minute=0, ji=0, method=0):
         door_idx = 1
     doors = '開休生傷杜景死驚'
     door_val = doors[door_idx - 1] if door_idx <= 8 else doors[door_idx % 8 - 1]
-    door_order = _new_list([8, 3, 4, 9, 2, 7, 6, 1], ty_num)
-    door_dist = dict(zip(door_order, _new_list(doors, door_val)))
-    taiyi_door = door_dist.get(ty_num)
+    door_order = _new_list([8, 3, 4, 9, 2, 7, 6, 1], ty_num) if ty_num != 5 else None
+    door_dist = dict(zip(door_order, _new_list(doors, door_val))) if door_order else None
+    taiyi_door = door_dist.get(ty_num) if door_dist else None
 
     # 值年卦/值日卦/值时卦
     yn = accnum(0, method, year, month, day, hour, minute) % 64 or 64
@@ -507,7 +532,12 @@ def paipan(year, month, day, hour, minute=0, ji=0, method=0):
         wujiang = (skyeyes_des + '。五將不發。')
 
     # 三门具不具
-    sanmen = '三門不具。' if taiyi_door in '休生開' else '三門具。'
+    if taiyi_door is None:
+        sanmen = '太乙入中宮，八門不布。'
+    elif taiyi_door in '休生開':
+        sanmen = '三門不具。'
+    else:
+        sanmen = '三門具。'
 
     # 主客胜负
     if away_cal < home_cal and home_gen != 5:
