@@ -1,6 +1,9 @@
 ---
 name: video-transcript
 description: Transcribe Douyin or Bilibili share links into text and write the result into a Feishu doc. Use when the user pastes a short video link and asks to transcribe it, or says 视频转文字, 转录, or 写成文档.
+version: 1.0.0
+updated: 2026-11-22
+changelog: 版本元数据初始归档；现行规则/算法口径
 ---
 
 # Video Transcript
