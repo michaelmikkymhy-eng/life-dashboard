@@ -59,9 +59,28 @@ TARGETS = {
              'rest': {'kcal': 1800, 'protein': (120, 140), 'fat': 55, 'carb': 0}},
     # 2026-09-23 满配四支柱定值：脂肪 55-75g（保激素）、碳水训练日 150g/休息日 115g
     # 2026-09-29 脚本对齐规范：此前误沿用压缩计划旧值（脂肪 45g、碳水 175/135）
+    # 2026-12-23 三档定规：新增有氧日 1655/碳水130；训练日含纯力量及力量+有氧（同档）
     '重组': {'train': {'kcal': 1780, 'protein': (120, 140), 'fat': (55, 75), 'carb': 150},
+             'cardio': {'kcal': 1655, 'protein': (120, 140), 'fat': (55, 75), 'carb': 130},
              'rest': {'kcal': 1530, 'protein': (120, 140), 'fat': (55, 75), 'carb': 115}},
 }
+
+# 2026-12-23 用户裁定日型（取代 2026-10-13「纯有氧按训练日」旧口径）：
+#   train  力量日/训练日：有力量组（部位列写肌群；纯力量与力量+有氧同档 1780/150）
+#   cardio 有氧日：纯有氧、无力量（部位列写「有氧」，1655/130）
+#   rest   休息日：无力量（部位空值/休息/跳训，1530/115）
+# 台账编码：力量日部位列=肌群名（有氧分钟另记第11列）；纯有氧日部位列=「有氧」；休息/跳训/未练留空或写「休息」。
+def classify_day(train_part, cardio=0):
+    part = str(train_part or '').strip()
+    if not part or '休息' in part or '跳训' in part:
+        # 部位漏填但有有氧分钟，且无力量记录 → 按有氧日；否则休息日
+        if not part and cardio and cardio > 0:
+            return 'cardio'
+        return 'rest'
+    # 纯有氧：部位列仅标「有氧」（可带括号说明），不含肌群/力量字样
+    if '有氧' in part and not re.search(r'胸|背|肩|腿|臂|三头|二头|核心|臀|腹|力量', part):
+        return 'cardio'
+    return 'train'
 
 # 2026-08-08 之前的日记为旧格式（营养明细不全/格式不一），营养列以台账为准，不参与日记核对
 LEGACY_UNTIL = '2026-08-07'
@@ -459,9 +478,11 @@ def diary_totals(text):
     return totals
 
 
-def diary_refresh_summary(text, train_day=True):
-    """按当前计划目标重写"今日营养汇总"四行。"""
-    t = TARGETS[PLAN]['train' if train_day else 'rest']
+def diary_refresh_summary(text, day_type='train'):
+    """按当前计划目标重写"今日营养汇总"四行。day_type: train/cardio/rest（2026-12-23 三档）。"""
+    if day_type not in TARGETS[PLAN]:
+        day_type = 'train'
+    t = TARGETS[PLAN][day_type]
     kcal, p, f_, c = diary_totals(text)
     rows = []
     remain = t['kcal'] - kcal
@@ -696,8 +717,8 @@ def cmd_meal(a):
     text = diary_add_meal(text, a.meal, display, macros)
     dws = wb['每日记录']
     r, _ = ensure_daily_row(dws, date)
-    train_day = '休息' not in str(dws.cell(r, 9).value or '')
-    text = diary_refresh_summary(text, train_day)
+    day_type = classify_day(dws.cell(r, 9).value, int(dws.cell(r, 11).value or 0))
+    text = diary_refresh_summary(text, day_type)
     # 2) 每日记录（营养列以日记全表求和回写：与校验同源，手工合并日记行后自愈，杜绝两路累加漂移）
     totals = diary_totals(text)
     if totals is None:
@@ -1300,7 +1321,9 @@ def effort_calc(wb, date):
     dims['睡眠'] = anchor_score(data['睡眠h'], SLEEP_ANCHORS)
     kcal, prot = dws.cell(r, 5).value, dws.cell(r, 6).value
     if kcal and prot:
-        t = TARGETS[PLAN]['rest' if data['训练'] in ('休息(计划内)', '跳训') else 'train']
+        # 2026-12-23 三档：有氧日按 1655 计偏差，休息/跳训按 1530，力量日 1780
+        eff_dtype = classify_day(train_raw, int(dws.cell(r, 11).value or 0))
+        t = TARGETS[PLAN][eff_dtype]
         dev = abs(kcal - t['kcal']) / t['kcal']
         kcal_score = 50 if dev <= 0.15 else (25 if dev <= 0.30 else 0)
         lo, hi = t['protein']
@@ -1645,6 +1668,9 @@ def cmd_weekly(a):
 
     n_days = len(rows)
 
+    def _dtype(r):
+        return classify_day(r['train'], r['cardio'])
+
     # ===== 一、体重与体成分 =====
     print('## 一、体重与体成分')
     print()
@@ -1785,14 +1811,16 @@ def cmd_weekly(a):
     avg_carbs = round(sum(r['carbs'] for r in rows) / n_days, 1)
     protein_ok = sum(1 for r in rows if 120 <= r['protein'] <= 140)
     fat_ok = sum(1 for r in rows if 55 <= r['fat'] <= 75)
-    kcal_ok = sum(1 for r in rows if r['kcal'] <= 1980)  # 宽松达标（训练日1780+200余量，2026-09-23 缺口加大版）
+    kcal_ok = sum(1 for r in rows
+                  if r['kcal'] <= TARGETS[PLAN][_dtype(r)]['kcal'] + 200)  # 宽松达标（当日目标+200余量）
+    wk_target_kcal = sum(TARGETS[PLAN][_dtype(r)]['kcal'] for r in rows)
 
-    print('| 指标 | 周平均 | 目标（训练日/休息日） | 达标天数 |')
+    print('| 指标 | 周平均 | 目标（力量/有氧/休息） | 达标天数 |')
     print('|------|--------|----------------------|----------|')
-    print(f'| 热量 | {avg_kcal} kcal | 1780 / 1530 | {kcal_ok}/{n_days} |')
+    print(f'| 热量 | {avg_kcal} kcal | 1780 / 1655 / 1530（周目标 {wk_target_kcal:.0f}） | {kcal_ok}/{n_days} |')
     print(f'| 蛋白 | {avg_protein}g | 120-140g | {protein_ok}/{n_days} |')
     print(f'| 脂肪 | {avg_fat}g | 55-75g | {fat_ok}/{n_days} |')
-    print(f'| 碳水 | {avg_carbs}g | 150 / 115 | — |')
+    print(f'| 碳水 | {avg_carbs}g | 150 / 130 / 115 | — |')
     print()
 
     # 营养小结
@@ -1825,20 +1853,23 @@ def cmd_weekly(a):
     # ===== 三、训练 =====
     print('## 三、训练')
     print()
-    train_days = sum(1 for r in rows if r['train'] and '休息' not in r['train'])
-    rest_days = sum(1 for r in rows if r['train'] and '休息' in r['train'])
+    strength_days = sum(1 for r in rows if _dtype(r) == 'train')
+    cardio_days = sum(1 for r in rows if _dtype(r) == 'cardio')
+    rest_days = sum(1 for r in rows if _dtype(r) == 'rest')
+    train_days = strength_days + cardio_days  # 出勤天数（纯有氧计入，沿用旧口径）
     total_cardio = sum(r['cardio'] for r in rows)
 
     print('| 项目 | 数据 |')
     print('|------|------|')
-    print(f'| 训练天数 | {train_days}/{n_days} 天 |')
+    print(f'| 力量训练日 | {strength_days} 天 |')
+    print(f'| 有氧日 | {cardio_days} 天 |')
     print(f'| 休息日 | {rest_days} 天 |')
     print(f'| 有氧累计 | {total_cardio} min（约 {round(total_cardio/60, 1)}h） |')
 
     # 主训部位统计
     parts = []
     for r in rows:
-        if r['train'] and '休息' not in r['train']:
+        if _dtype(r) == 'train':
             parts.append(f'{r["date"][5:]} {r["train"]}')
     if parts:
         print(f'| 训练分布 | {", ".join(parts)} |')
@@ -2361,14 +2392,19 @@ def cmd_monthly(a):
     avg_carbs = round(sum(r['carbs'] for r in rows) / n_days, 1)
     protein_ok = sum(1 for r in rows if 120 <= r['protein'] <= 140)
     fat_ok = sum(1 for r in rows if 55 <= r['fat'] <= 75)
-    kcal_ok = sum(1 for r in rows if r['kcal'] <= 1980)  # 宽松达标（训练日1780+200余量，2026-09-23 缺口加大版）
+    def _dtype(r):
+        return classify_day(r['train'], r['cardio'])
 
-    L.append('| 指标 | 月平均 | 目标（训练日/休息日） | 达标天数 |')
+    kcal_ok = sum(1 for r in rows
+                  if r['kcal'] <= TARGETS[PLAN][_dtype(r)]['kcal'] + 200)  # 宽松达标（当日目标+200余量）
+    mo_target_kcal = sum(TARGETS[PLAN][_dtype(r)]['kcal'] for r in rows)
+
+    L.append('| 指标 | 月平均 | 目标（力量/有氧/休息） | 达标天数 |')
     L.append('|------|--------|----------------------|----------|')
-    L.append(f'| 热量 | {avg_kcal} kcal | 1780 / 1530 | {kcal_ok}/{n_days} |')
+    L.append(f'| 热量 | {avg_kcal} kcal | 1780 / 1655 / 1530（月目标 {mo_target_kcal:.0f}） | {kcal_ok}/{n_days} |')
     L.append(f'| 蛋白 | {avg_protein}g | 120-140g | {protein_ok}/{n_days} |')
     L.append(f'| 脂肪 | {avg_fat}g | 55-75g | {fat_ok}/{n_days} |')
-    L.append(f'| 碳水 | {avg_carbs}g | 150 / 115 | — |')
+    L.append(f'| 碳水 | {avg_carbs}g | 150 / 130 / 115 | — |')
     L.append('')
 
     nutr_notes = []
@@ -2396,19 +2432,21 @@ def cmd_monthly(a):
     # ===== 三、训练 =====
     L.append('## 三、训练')
     L.append('')
-    train_days = sum(1 for r in rows if r['train'] and '休息' not in r['train'])
-    rest_days = sum(1 for r in rows if r['train'] and '休息' in r['train'])
+    strength_days = sum(1 for r in rows if _dtype(r) == 'train')
+    cardio_days = sum(1 for r in rows if _dtype(r) == 'cardio')
+    rest_days = sum(1 for r in rows if _dtype(r) == 'rest')
+    train_days = strength_days + cardio_days  # 出勤天数（纯有氧计入，沿用旧口径）
     total_cardio = sum(r['cardio'] for r in rows)
     part_count = {}
     for r in rows:
-        if r['train'] and '休息' not in r['train']:
+        if _dtype(r) == 'train':
             part_count[r['train']] = part_count.get(r['train'], 0) + 1
     eff_weeks = n_days / 7  # 按实际有数据的天数折算目标（数据不全时不误判）
     train_target = max(1, round(4 * eff_weeks))
 
     L.append('| 项目 | 数据 |')
     L.append('|------|------|')
-    L.append(f'| 训练天数 | {train_days}/{n_days} 天（月目标 ≥{train_target}） |')
+    L.append(f'| 训练出勤（力量{strength_days}+有氧{cardio_days}） | {train_days}/{n_days} 天（月目标 ≥{train_target}） |')
     L.append(f'| 休息日 | {rest_days} 天 |')
     L.append(f'| 有氧累计 | {total_cardio} min（约 {round(total_cardio / 60, 1)}h） |')
     if part_count:
@@ -2848,12 +2886,10 @@ def cmd_status(a):
     mantra = dws.cell(r, 13).value
     sleep_text = dws.cell(r, 2).value or ''
 
-    # 目标直接读 TARGETS（2026-09-29 起改，杜绝规范更新后硬编码漂移复发；值：9/23 满配四支柱）
-    # 只有明确标了"休息"才算休息日，空值/未记录按训练日算（计划6练1休）
-    # ⚠️ 已知局限：跳训日台账训练列留空（9/23 裁定"跳训=休息"）→ 此处按训练日1780显示；
-    #   跳训日正确目标为休息日1530，以日记营养汇总表为准（跳训低频，暂不解析日记判别）
-    is_rest = '休息' in str(train_part) if train_part else False
-    t_sel = TARGETS[PLAN]['rest' if is_rest else 'train']
+    # 目标直接读 TARGETS（2026-09-29 起改，杜绝规范更新后硬编码漂移复发）
+    # 2026-12-23 三档日型：力量日/训练日 1780、有氧日 1655、休息日 1530（classify_day）
+    dtype = classify_day(train_part, cardio)
+    t_sel = TARGETS[PLAN][dtype]
     target_kcal = t_sel['kcal']
     target_carbs = t_sel['carb']
     # 脂肪区间（训练/休息同区间，2026-09-23 满配定值 55-75g 保激素）
@@ -2901,8 +2937,8 @@ def cmd_status(a):
     if sleep_hours is not None and sleep_hours < 6:
         tips.append(f'💤 睡眠不足（{sleep_hours:g}h），影响恢复')
 
-    # 碳水不足提醒（训练日且碳水<一半目标）
-    if not is_rest and carbs < target_carbs * 0.5:
+    # 碳水不足提醒（力量日/有氧日且碳水<一半目标）
+    if dtype != 'rest' and carbs < target_carbs * 0.5:
         tips.append('⚡ 碳水偏低，训练日注意补碳')
 
     # 蛋白不足提醒
@@ -2920,14 +2956,12 @@ def cmd_status(a):
     if progress > 100:
         progress = 100
     # 根据训练状态动态生成激励
-    if is_rest:
+    if dtype == 'rest':
         motivate = '休息日好好恢复，肌肉在生长 🌱'
-    elif cardio > 0:
-        motivate = '今日已训练+有氧，脂肪在燃烧 🔥'
-    elif train_part:
-        motivate = '今日训练日，练完状态会更好 💪'
+    elif dtype == 'cardio':
+        motivate = '有氧日，保持节奏、补够蛋白 🏃'
     else:
-        motivate = '今日训练计划待定，加油完成 ✊'
+        motivate = '今日力量训练日，练完状态会更好 💪'
 
     line3 = f'🎯 进度：{progress}% | {motivate}'
 
@@ -2950,9 +2984,9 @@ def cmd_status(a):
             wk_p += float(dws.cell(rr, 6).value or 0)
             wk_f += float(dws.cell(rr, 7).value or 0)
             wk_c += float(dws.cell(rr, 8).value or 0)
-            part_wk = str(dws.cell(rr, 9).value or '')
-            rest_wk = '休息' in part_wk
-            wk_target += TARGETS[PLAN]['rest' if rest_wk else 'train']['kcal']
+            part_wk = dws.cell(rr, 9).value
+            cardio_wk = int(dws.cell(rr, 11).value or 0)
+            wk_target += TARGETS[PLAN][classify_day(part_wk, cardio_wk)]['kcal']
             wk_days += 1
     if wk_days > 0 and wk_target > 0:
         wk_pct = int(round(wk_kcal / wk_target * 100))
