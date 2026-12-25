@@ -1104,7 +1104,7 @@ def cmd_weight(a):
     print(f'→ 体重：{a.kg}kg')
     body = None
     if a.body:
-        body = [float(x) for x in a.body.split(',')]
+        body = [None if x.strip() == '' else float(x) for x in a.body.split(',')]
         if len(body) != len(BODY_COLS):
             raise Stop(f'--body 需要{len(BODY_COLS)}个数字（逗号分隔，顺序：{",".join(BODY_COLS)}）')
     if a.dry_run:
@@ -1129,7 +1129,8 @@ def cmd_weight(a):
         sort_by_date(bws, desc=True, ncol=len(SHEET_HEADERS['体成分记录']))
         br = next(i for i in range(2, bws.max_row + 1) if norm_date(bws.cell(i, 1).value) == date)
         checks.append(('体成分记录', br, 2, a.kg, '体成分同步'))
-        extra = f'（体脂{body[1]}% 骨骼肌{body[4]}kg 内脏脂肪{body[9]}级）'
+        muscle_mass = f' 骨骼肌{body[4]}kg' if body[4] is not None else ''
+        extra = f'（体脂{body[1]}%{muscle_mass} 内脏脂肪{body[9]}级）'
     text = load_diary(date)
     text = diary_add_weight(text, a.kg, extra)
     save_atomic(wb, checks)
